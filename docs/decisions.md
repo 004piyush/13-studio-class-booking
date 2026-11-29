@@ -33,11 +33,11 @@ below, not necessarily the last one; add a **Later reversed:** line to whichever
 
 ## Decision 4
 
-- **Chose:** Stateless Bearer JWT authentication (`userId` and `role` claims via JJWT 0.12.x) with `SessionCreationPolicy.STATELESS`, combined with defense-in-depth RBAC (HTTP filter rules + service-level ownership checks).
+- **Chose:** Stateless Bearer JWT authentication (`userId` and `role` claims via JJWT 0.12.x) with `SessionCreationPolicy.STATELESS`, combined with defense-in-depth RBAC (`@EnableMethodSecurity` + HTTP filter rules + service-level ownership checks).
 
-- **Rejected:** Stateful HTTP sessions (`JSESSIONID`) or relying solely on URL-level antMatchers for role authorization.
+- **Rejected:** Stateful HTTP sessions (`JSESSIONID`) or relying solely on controller annotations without `@EnableMethodSecurity` and URL-level method rules.
 
-- **Why:** Stateless JWTs cleanly decouple the Spring Boot API from the React SPA across separate cloud origins (Render and Vercel) without server-side session storage, and embedding `userId` and `role` in the signed token avoids an extra `users` lookup on every request. Enforcing RBAC at both the security filter chain (`STAFF` vs. `INSTRUCTOR`) and the service layer ensures instructors can mark attendance (`ATTENDED` / `NO_SHOW`) on sessions they actually teach while being blocked (`403 Forbidden`) from modifying studio classes, schedules, or other instructors' rosters.
+- **Why:** Stateless JWTs cleanly decouple the Spring Boot API from the React SPA across separate cloud origins (Render and Vercel) without server-side session storage, and embedding `userId` and `role` in the signed token avoids an extra `users` lookup on every request. During Session 3 Postman testing, sending `POST /api/classes` with an `INSTRUCTOR` JWT initially succeeded because `@EnableMethodSecurity` was missing from `SecurityConfig`; enabling `@EnableMethodSecurity` alongside explicit `HttpMethod` rules in `SecurityFilterChain` guarantees `403 Forbidden` enforcement while allowing instructors to mark attendance (`ATTENDED` / `NO_SHOW`) on sessions they teach.
 
 ## Decision 5
 
@@ -46,3 +46,19 @@ below, not necessarily the last one; add a **Later reversed:** line to whichever
 - **Rejected:** Raw SQL `data.sql` seed scripts and Spring Boot's default Whitelabel/problem-detail error responses.
 
 - **Why:** Raw SQL scripts either require hardcoding pre-computed BCrypt hashes or break across restarts when `ddl-auto=update` runs against an existing Neon PostgreSQL database. Guarding `DataSeeder` with `userRepository.count() == 0` guarantees valid BCrypt hashes and relational integrity for edge-case demo data (full sessions, waitlists, archived classes, and expiring memberships) on first boot while remaining a safe no-op on subsequent restarts. Standardizing `{ timestamp, status, error, message }` across `400`, `401`, `403`, and `409` responses gives the React client a single predictable error contract.
+
+## Decision 6
+
+- **Chose:** Soft-archiving `StudioClass` (`archived = true`) with active-only default filtering (`?includeArchived=true` opt-in), and blocking `DELETE /api/sessions/{id}` whenever active `BOOKED` or `ATTENDED` records exist.
+
+- **Rejected:** Hard-deleting retired `StudioClass` rows or cascading deletions down to past `ClassSession`, `Booking`, and `BookingHistory` records.
+
+- **Why:** Hard-deleting a retired class would either fail foreign-key constraints or erase historical attendance and audit trails required for studio reporting. Soft-archiving hides retired classes from new session scheduling (`400 Bad Request` if staff attempt to schedule an archived class) while keeping past schedules and `BookingHistory` intact, and blocking deletion of sessions with active bookings prevents accidental destruction of member reservations.
+
+## Decision 7
+
+- **Chose:** Half-open time-interval overlap validation (`existingStart < newEnd && existingEnd > newStart`) across both rooms and instructor sets (`primaryInstructor` ∪ `coInstructors`), plus guarding session `capacity` updates against dropping below current `BOOKED` count.
+
+- **Rejected:** Exact `startTime` equality checks or allowing staff to lower session capacity below already-confirmed bookings.
+
+- **Why:** Two classes in the same room or taught by the same instructor can collide even when their start times differ (e.g., a 60-minute class at `09:00` overlaps a class starting at `09:30`), while back-to-back classes (`09:00–10:00` and `10:00–11:00`) are valid and must not trigger false conflicts. Similarly, preventing `capacity < bookedCount` on `PUT /api/sessions/{id}` avoids leaving confirmed members in an overbooked state without explicit cancellations.

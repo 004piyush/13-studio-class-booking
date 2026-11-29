@@ -26,6 +26,8 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, Long
     @Query("SELECT cs FROM ClassSession cs WHERE cs.id = :id")
     Optional<ClassSession> findByIdWithLock(@Param("id") Long id);
 
+    List<ClassSession> findBySessionDate(LocalDate sessionDate);
+
     List<ClassSession> findBySessionDateBetweenOrderBySessionDateAscStartTimeAsc(LocalDate startDate, LocalDate endDate);
 
     @Query("SELECT DISTINCT cs FROM ClassSession cs LEFT JOIN cs.coInstructors ci " +

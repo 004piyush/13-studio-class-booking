@@ -67,3 +67,42 @@ If you did not use AI at all, say so here, and describe your process instead.
 - **Enforced `.env` import and non-empty `JWT_SECRET` binding:** Verified `spring.config.import=optional:file:.env[.properties]` and `${JWT_SECRET}` placeholder resolution in `application.properties` so `JwtService` and `DataSeeder` initialize cleanly in both IntelliJ and `mvnw.cmd` without startup placeholder exceptions.
 
 - **Verified compilation and JWT unit tests:** Ran `.\mvnw.cmd test-compile` and `.\mvnw.cmd test -Dtest=JwtServiceTest` to verify JJWT 0.12.x token signing, claim extraction, and expiration validation before committing.
+
+---
+
+## 3. Studio class catalog, session scheduling APIs, and RBAC enforcement fix
+
+### Prompt
+
+> Build Session 3 inside `backend/src/main/java/com/studio/booking/` covering Studio Class Catalog and Session Scheduling APIs:
+>
+> 1. **DTOs (`dto/studio/` and `dto/session/`):**
+>    - Create validated request/response records/classes for `StudioClass` (`CreateStudioClassRequest`, `UpdateStudioClassRequest`, `StudioClassResponse`) and `ClassSession` (`CreateSessionRequest`, `UpdateSessionRequest`, `SessionResponse`).
+>    - Include computed occupancy metadata in `SessionResponse` (`bookedCount`, `waitlistedCount`, `availableSpots`, `isFull`) plus `primaryInstructor` and `coInstructors` summaries.
+> 2. **StudioClass Service & Controller (`service/StudioClassService.java`, `controller/StudioClassController.java`):**
+>    - `GET /api/classes`: Return active (`archived = false`) classes by default, with an optional `?includeArchived=true` query parameter accessible to authenticated `STAFF` and `INSTRUCTOR` users.
+>    - `POST /api/classes` and `PUT /api/classes/{id}`: Restricted to `ROLE_STAFF` (`@PreAuthorize("hasRole('STAFF')")`). Validate positive duration and capacity.
+>    - `PATCH /api/classes/{id}/archive` (and `unarchive` or toggle): Restricted to `ROLE_STAFF`. Soft-archive the class (`archived = true`) without deleting historical sessions or bookings. Prevent scheduling new sessions for archived classes.
+> 3. **ClassSession Service & Controller (`service/ClassSessionService.java`, `controller/ClassSessionController.java`):**
+>    - `GET /api/sessions`: List sessions sorted chronologically (`sessionDate ASC, startTime ASC`), supporting optional query filters (`date`, `from`, `to`, `classId`, `instructorId`, `discipline`, `onlyAvailable`).
+>    - `GET /api/sessions/{id}`: Return full session details including booked and waitlisted roster summaries.
+>    - `POST /api/sessions` and `PUT /api/sessions/{id}`: Restricted to `ROLE_STAFF`. Enforce:
+>      - Target `StudioClass` exists and is not archived (for new sessions).
+>      - `primaryInstructor` and all `coInstructors` exist and hold `Role.INSTRUCTOR` (and `primaryInstructor` is not duplicated inside `coInstructors`).
+>      - No overlapping time conflict in the same `room` or for the same instructor (`primaryInstructor` or `coInstructors`) on the same date (`409 Conflict` with a clear message).
+>      - When updating `capacity`, reject reducing capacity below the current number of active `BOOKED` reservations (`400 Bad Request`).
+>    - `DELETE /api/sessions/{id}`: Restricted to `ROLE_STAFF`; block deletion if active `BOOKED` or `ATTENDED` bookings exist (`409 Conflict`) to preserve audit integrity.
+
+### What you got
+
+- Generated `StudioClassController`, `StudioClassService`, `ClassSessionController`, `ClassSessionService`, and validated request/response DTOs with computed occupancy counts (`bookedCount`, `waitlistedCount`, `availableSpots`, `isFull`).
+
+- Implemented soft-archiving on `StudioClass`, self-co-instructor validation, room and instructor time-overlap detection (`409 Conflict`), and capacity-reduction guards.
+
+- However, during Postman integration testing, sending `POST /api/classes` with a valid `ROLE_INSTRUCTOR` JWT token unexpectedly returned `201 Created` instead of `403 Forbidden` because `@EnableMethodSecurity` had not been activated on `SecurityConfig` and `SecurityFilterChain` only checked `.authenticated()` without HTTP-method role rules.
+
+### What you corrected
+
+- **Fixed missing RBAC enforcement (`SecurityConfig.java`):** Added `@EnableMethodSecurity` so `@PreAuthorize("hasRole('STAFF')")` annotations on controller endpoints are evaluated, and added explicit `HttpMethod` matcher rules (`POST`, `PUT`, `PATCH`, `DELETE` on `/api/classes/**` and `/api/sessions/**` requiring `hasRole("STAFF")`) as defense-in-depth.
+
+- **Verified edge-case guardrails via Postman:** Tested `POST /api/classes` with an `INSTRUCTOR` token to confirm `403 Forbidden`, verified self-co-instructor rejection (`400 Bad Request`), room/instructor overlap conflicts (`409 Conflict`), and capacity-below-booked-count rejection (`400 Bad Request`).

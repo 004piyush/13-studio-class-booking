@@ -14,7 +14,15 @@ public interface StudioClassRepository extends JpaRepository<StudioClass, Long> 
 
     boolean existsByTitle(String title);
 
+    boolean existsByTitleIgnoreCase(String title);
+
+    boolean existsByTitleIgnoreCaseAndIdNot(String title, Long id);
+
     List<StudioClass> findByArchivedFalse();
+
+    List<StudioClass> findByArchivedFalseOrderByTitleAsc();
+
+    List<StudioClass> findAllByOrderByTitleAsc();
 
     List<StudioClass> findByArchived(boolean archived);
 }

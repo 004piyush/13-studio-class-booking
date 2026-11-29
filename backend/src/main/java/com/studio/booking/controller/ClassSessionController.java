@@ -1,0 +1,82 @@
+package com.studio.booking.controller;
+
+import com.studio.booking.dto.session.CreateSessionRequest;
+import com.studio.booking.dto.session.SessionResponse;
+import com.studio.booking.dto.session.UpdateSessionRequest;
+import com.studio.booking.security.CustomUserDetails;
+import com.studio.booking.service.ClassSessionService;
+import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/sessions")
+public class ClassSessionController {
+
+    private final ClassSessionService classSessionService;
+
+    public ClassSessionController(ClassSessionService classSessionService) {
+        this.classSessionService = classSessionService;
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('STAFF', 'INSTRUCTOR')")
+    public ResponseEntity<List<SessionResponse>> getSessions(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Long classId,
+            @RequestParam(required = false) Long instructorId,
+            @RequestParam(required = false) String discipline,
+            @RequestParam(required = false) Boolean onlyAvailable,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        List<SessionResponse> sessions = classSessionService.getSessions(
+                date, from, to, classId, instructorId, discipline, onlyAvailable, currentUser
+        );
+        return ResponseEntity.ok(sessions);
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('STAFF', 'INSTRUCTOR')")
+    public ResponseEntity<SessionResponse> getSessionById(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        SessionResponse response = classSessionService.getSessionById(id, currentUser);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping
+    @PreAuthorize("hasRole('STAFF')")
+    public ResponseEntity<SessionResponse> createSession(
+            @Valid @RequestBody CreateSessionRequest request
+    ) {
+        SessionResponse response = classSessionService.createSession(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }   
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('STAFF')")
+    public ResponseEntity<SessionResponse> updateSession(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateSessionRequest request
+    ) {
+        SessionResponse response = classSessionService.updateSession(id, request);
+        return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('STAFF')")
+    public ResponseEntity<Void> deleteSession(@PathVariable Long id) {
+        classSessionService.deleteSession(id);
+        return ResponseEntity.noContent().build();
+    }
+}

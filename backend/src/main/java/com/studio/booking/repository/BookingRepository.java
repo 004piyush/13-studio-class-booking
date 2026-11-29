@@ -21,6 +21,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
 
     List<Booking> findByClassSessionId(Long classSessionId);
 
+    List<Booking> findByClassSessionIdOrderByCreatedAtAsc(Long classSessionId);
+
     List<Booking> findByMemberId(Long memberId);
 
     @Query("SELECT (COUNT(b) > 0) FROM Booking b " +
@@ -43,4 +45,12 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
      * Retrieves the earliest waitlisted booking for a session to execute FIFO waitlist promotion.
      */
     Optional<Booking> findFirstByClassSessionIdAndStatusOrderByCreatedAtAsc(Long classSessionId, BookingStatus status);
+
+    @Query("SELECT b.classSession.id, b.status, COUNT(b) FROM Booking b " +
+           "WHERE b.classSession.id IN :sessionIds AND b.status IN :statuses " +
+           "GROUP BY b.classSession.id, b.status")
+    List<Object[]> countBookingsBySessionIdsAndStatuses(
+            @Param("sessionIds") Collection<Long> sessionIds,
+            @Param("statuses") Collection<BookingStatus> statuses
+    );
 }

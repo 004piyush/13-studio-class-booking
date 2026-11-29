@@ -6,18 +6,17 @@ Answer each of these, in your own words.
 
 I broke the build into 6 focused vertical slices, each ending with a working, testable milestone and an incremental Git commit:
 
-* **Session 1 — Database Schema, Spring Boot Scaffold & Core Entities:** Initialize the Maven backend, configure Neon PostgreSQL via environment variables, and model all 6 core entities (`User`, `StudioClass`, `ClassSession`, `Member`, `Booking`, `BookingHistory`) with optimistic locking (`@Version`) and append-only audit constraints.
+- **Session 1 — Database Schema, Spring Boot Scaffold & Core Entities:** Initialize the Maven backend, configure Neon PostgreSQL via environment variables, and model all 6 core entities (`User`, `StudioClass`, `ClassSession`, `Member`, `Booking`, `BookingHistory`) with optimistic locking (`@Version`) and append-only audit constraints.
 
-* **Session 2 — Authentication, Role-Based Access Control & Demo Seeder:** Implement stateless JWT authentication, BCrypt password hashing, role enforcement (`STAFF` vs. `INSTRUCTOR`), and an idempotent startup seeder with realistic classes, sessions, members, and edge-case bookings.
+- **Session 2 — Authentication, Role-Based Access Control & Demo Seeder:** Implement stateless JWT authentication, BCrypt password hashing, role enforcement (`STAFF` vs. `INSTRUCTOR`), and an idempotent startup seeder with realistic classes, sessions, members, and edge-case bookings.
 
-* **Session 3 — Class Catalog & Session Scheduling APIs:** Build CRUD endpoints for `StudioClass` (including soft-archiving) and `ClassSession` (supporting co-instructors and capacity tracking), plus validation preventing instructors from modifying classes or schedules.
+- **Session 3 — Class Catalog & Session Scheduling APIs:** Build CRUD endpoints for `StudioClass` (including soft-archiving) and `ClassSession` (supporting co-instructors and capacity tracking), plus validation preventing instructors from modifying classes or schedules.
 
-* **Session 4 — Booking Lifecycle, Concurrency, Waitlist & Audit Trail:** Implement transactional booking creation, automatic capacity-to-waitlist overflow, cancellation with automatic FIFO waitlist promotion, attendance/no-show marking, and immutable `BookingHistory` logging on every transition.
+- **Session 4 — Booking Lifecycle, Concurrency, Waitlist & Audit Trail:** Implement transactional booking creation, automatic capacity-to-waitlist overflow, cancellation with automatic FIFO waitlist promotion, attendance/no-show marking, and immutable `BookingHistory` logging on every transition.
 
-* **Session 5 — Search/Filters, Recurring Sessions & Smart Expiry Alerts:** Add multi-criteria schedule filtering (date range, instructor, discipline, availability), weekly recurring session generation with conflict/holiday skip reporting, and the 7-day membership expiry banner with `dismissed_for_expiry_date` persistence.
+- **Session 5 — Search/Filters, Recurring Sessions & Smart Expiry Alerts:** Add multi-criteria schedule filtering (date range, instructor, discipline, availability), weekly recurring session generation with conflict/holiday skip reporting, and the 7-day membership expiry banner with `dismissed_for_expiry_date` persistence.
 
-* **Session 6 — React Frontend, Today's Ops Dashboard & Cloud Deployment:** Build the React UI (Staff vs. Instructor views, Today's Operations dashboard, booking & history modals), verify end-to-end flows, deploy to Render + Vercel + Neon, and finalize `SUBMISSION.md` and `architecture.md`.
-
+- **Session 6 — React Frontend, Today's Ops Dashboard & Cloud Deployment:** Build the React UI (Staff vs. Instructor views, Today's Operations dashboard, booking & history modals), verify end-to-end flows, deploy to Render + Vercel + Neon, and finalize `SUBMISSION.md` and `architecture.md`.
 
 ---
 
@@ -40,8 +39,8 @@ I built **bottom-up from data invariants to business transactions to UI**, rathe
 | Session | Scope | Estimated | Actual | Notes / Variance |
 | :--- | :--- | :---: | :---: | :--- |
 | **Session 1** | Repo setup, Neon DB config, Spring Boot scaffold & JPA entities | 2.0 hrs | 2.5 hrs | Spent extra ~30 mins resolving Windows `mvn` PATH hang in agent terminal (switched to `mvnw.cmd`) and stripping `channelBinding` from Neon JDBC URL. |
-| **Session 2** | Spring Security, JWT auth, RBAC & demo data seeder | 2.0 hrs | ~3.0 hrs |Built Spring Data repositories, JJWT 0.12.x stateless filter chain (`STAFF` vs. `INSTRUCTOR` RBAC), `/api/auth/login` & `/me`, `@RestControllerAdvice` error envelope, `JwtServiceTest`, and idempotent `DataSeeder` with edge-case bookings.|
-| **Session 3** | StudioClass & ClassSession CRUD + soft-archive logic | 2.0 hrs | *TBD* | — |
+| **Session 2** | Spring Security, JWT auth, RBAC & demo data seeder | 2.0 hrs | ~3.0 hrs | Built Spring Data repositories, JJWT 0.12.x stateless filter chain (`STAFF` vs. `INSTRUCTOR` RBAC), `/api/auth/login` & `/me`, `@RestControllerAdvice` error envelope, `JwtServiceTest`, and idempotent `DataSeeder` with edge-case bookings. |
+| **Session 3** | StudioClass & ClassSession CRUD + soft-archive logic | 2.0 hrs | ~2.5 hrs | Built `StudioClass` & `ClassSession` CRUD, soft-archiving, room/instructor overlap checks, and capacity guards; caught and fixed missing `@EnableMethodSecurity` during Postman negative RBAC testing. |
 | **Session 4** | Booking concurrency (`@Version`), waitlist promotion & `BookingHistory` | 3.0 hrs | *TBD* | — |
 | **Session 5** | Schedule filters, recurring session generator & smart expiry alerts | 2.5 hrs | *TBD* | — |
 | **Session 6** | React UI, Today's Ops dashboard, Render/Vercel deploy & final docs | 3.5 hrs | *TBD* | — |
@@ -51,10 +50,10 @@ I built **bottom-up from data invariants to business transactions to UI**, rathe
 
 ## What did you cut when you ran short?
 
-* **Cut from initial scope (intentional MVP boundaries):**
+- **Cut from initial scope (intentional MVP boundaries):**
 
-  * **Automated email/SMS notifications** on waitlist promotion or membership expiry (kept alerts in-app via the Today's Operations dashboard to focus on stateful dismissal logic).
+  - **Automated email/SMS notifications** on waitlist promotion or membership expiry (kept alerts in-app via the Today's Operations dashboard to focus on stateful dismissal logic).
 
-  * **Member self-service portal & payment gateway integration** (the system is scoped specifically for internal studio `STAFF` and `INSTRUCTOR` operations).
+  - **Member self-service portal & payment gateway integration** (the system is scoped specifically for internal studio `STAFF` and `INSTRUCTOR` operations).
 
-  * **Complex recurrence rules** like "every 2nd Tuesday of the month" (focused on clean weekly recurrence across a date range with explicit conflict reporting).
+  - **Complex recurrence rules** like "every 2nd Tuesday of the month" (focused on clean weekly recurrence across a date range with explicit conflict reporting).
