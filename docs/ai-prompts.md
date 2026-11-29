@@ -21,12 +21,49 @@ If you did not use AI at all, say so here, and describe your process instead.
 
 ### What you got
 - Initially, the agent ran a background shell check (`java -version; mvn -version`) that hung indefinitely on Windows because global `mvn` was not on PATH.
+
 - After instructing it to skip the global Maven check and include the Maven Wrapper (`mvnw` / `mvnw.cmd`), it generated `pom.xml`, `application.properties`, `StudioBookingApplication.java`, two enums (`Role`, `BookingStatus`), and six JPA entities (`User`, `StudioClass`, `ClassSession`, `Member`, `Booking`, `BookingHistory`) with PostgreSQL indexes and `@Version` optimistic locking on `ClassSession`.
 
 ### What you corrected
 - **Cancelled hung environment check & enforced Maven Wrapper:** Stopped the stuck `mvn -version` task and explicitly directed the agent to generate the standard Maven Wrapper (`mvnw.cmd`) instead of relying on a global Maven binary.
+
 - **Bytecode target alignment (`pom.xml`):** Verified that `<java.version>` targets Java 17/21 LTS rather than local JDK 22 so builds remain compatible with Render's standard Java runtime.
+
 - **JDBC URL cleanup (`.env`):** Stripped `&channelBinding=require` from Neon's default connection snippet (`?sslmode=require` only) because the PostgreSQL JDBC driver rejects channel binding parameters during HikariCP pool initialization.
+
 - **IDE metadata hygiene (`.gitignore`):** Added `.idea/` and `*.iml` to `.gitignore` after IntelliJ indexed the new `backend/` module so IDE settings stay out of Git history.
 
 ---
+
+## 2. Repositories, stateless JWT security, RBAC, and demo data seeder
+
+### Prompt
+> Build Session 2 inside `backend/src/main/java/com/studio/booking/`:
+>
+> 1. **Repositories (`repository/`):** Create Spring Data JPA repositories for `User`, `StudioClass`, `ClassSession`, `Member`, `Booking`, and `BookingHistory`, including lookup queries needed for authentication (`findByEmail`), schedule queries, and duplicate-check queries for seeding.
+> 2. **Stateless JWT Security & RBAC (`security/` and `config/`):**
+>    - Configure Spring Security 6 (filter chain, stateless `SessionCreationPolicy.STATELESS`, `BCryptPasswordEncoder`, CORS allowed for `http://localhost:5173` and configurable `FRONTEND_URL`).
+>    - Implement a JJWT (0.12.x) `JwtService` and `JwtAuthenticationFilter` that embeds `userId` and `role` (`ROLE_STAFF` or `ROLE_INSTRUCTOR`) into the token.
+>    - Secure `/api/auth/login` as public, allow `STAFF` and `INSTRUCTOR` to read schedules/bookings/members, and restrict mutating endpoints (creating/editing classes, sessions, members, and bookings) to `STAFF` while permitting `INSTRUCTOR` (or `STAFF`) to mark attendance/no-show on sessions they teach.
+> 3. **Auth Controller & DTOs (`controller/AuthController.java`, `dto/auth/`):**
+>    - Create `POST /api/auth/login` accepting `{ email, password }` and returning `{ token, user: { id, name, email, role } }`, plus `GET /api/auth/me` returning the authenticated user's profile.
+>    - Add a clean global exception handler (`@RestControllerAdvice`) returning consistent JSON `{ timestamp, status, error, message }` for validation errors, bad credentials (`401`), and forbidden actions (`403`).
+> 4. **Idempotent Startup Data Seeder (`config/DataSeeder.java`):**
+>    - On application startup, seed realistic studio data only if the database is empty (`userRepository.count() == 0`):
+>      - 2 `STAFF` users and 3 `INSTRUCTOR` users (use a shared password `Password123!` and log the demo credentials clearly on startup).
+>      - 5 `StudioClass` definitions (including 1 archived class to test archive visibility rules).
+>      - 8–10 `ClassSession` records spanning today and the next 7 days (including at least one session with co-instructors and one at full capacity).
+>      - 10 `Member` records (including expired memberships, memberships expiring within 3–5 days, and active memberships).
+>      - Pre-populated `Booking` and append-only `BookingHistory` records demonstrating `BOOKED`, `WAITLISTED`, `CANCELLED`, `ATTENDED`, and `NO_SHOW` states.
+
+### What you got
+- Generated 6 Spring Data JPA repositories (`UserRepository`, `StudioClassRepository`, `ClassSessionRepository`, `MemberRepository`, `BookingRepository`, `BookingHistoryRepository`).
+
+- Implemented `JwtService` (JJWT 0.12.x), `JwtAuthenticationFilter`, `CustomUserDetailsService`, and `SecurityConfig` with stateless session management, BCrypt password encoding, CORS configuration, and role-based endpoint protection (`STAFF` vs. `INSTRUCTOR`).
+
+- Created `AuthController` (`POST /api/auth/login`, `GET /api/auth/me`), auth request/response DTOs, `GlobalExceptionHandler` (`@RestControllerAdvice`), `DataSeeder` for idempotent demo dataset creation, and `JwtServiceTest` unit tests.
+
+### What you corrected
+- **Enforced `.env` import and non-empty `JWT_SECRET` binding:** Verified `spring.config.import=optional:file:.env[.properties]` and `${JWT_SECRET}` placeholder resolution in `application.properties` so `JwtService` and `DataSeeder` initialize cleanly in both IntelliJ and `mvnw.cmd` without startup placeholder exceptions.
+
+- **Verified compilation and JWT unit tests:** Ran `.\mvnw.cmd test-compile` and `.\mvnw.cmd test -Dtest=JwtServiceTest` to verify JJWT 0.12.x token signing, claim extraction, and expiration validation before committing.

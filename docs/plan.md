@@ -40,7 +40,7 @@ I built **bottom-up from data invariants to business transactions to UI**, rathe
 | Session | Scope | Estimated | Actual | Notes / Variance |
 | :--- | :--- | :---: | :---: | :--- |
 | **Session 1** | Repo setup, Neon DB config, Spring Boot scaffold & JPA entities | 2.0 hrs | 2.5 hrs | Spent extra ~30 mins resolving Windows `mvn` PATH hang in agent terminal (switched to `mvnw.cmd`) and stripping `channelBinding` from Neon JDBC URL. |
-| **Session 2** | Spring Security, JWT auth, RBAC & demo data seeder | 2.0 hrs | *TBD* | — |
+| **Session 2** | Spring Security, JWT auth, RBAC & demo data seeder | 2.0 hrs | ~3.0 hrs |Built Spring Data repositories, JJWT 0.12.x stateless filter chain (`STAFF` vs. `INSTRUCTOR` RBAC), `/api/auth/login` & `/me`, `@RestControllerAdvice` error envelope, `JwtServiceTest`, and idempotent `DataSeeder` with edge-case bookings.|
 | **Session 3** | StudioClass & ClassSession CRUD + soft-archive logic | 2.0 hrs | *TBD* | — |
 | **Session 4** | Booking concurrency (`@Version`), waitlist promotion & `BookingHistory` | 3.0 hrs | *TBD* | — |
 | **Session 5** | Schedule filters, recurring session generator & smart expiry alerts | 2.5 hrs | *TBD* | — |
