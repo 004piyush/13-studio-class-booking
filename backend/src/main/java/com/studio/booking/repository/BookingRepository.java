@@ -46,6 +46,22 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
      */
     Optional<Booking> findFirstByClassSessionIdAndStatusOrderByCreatedAtAsc(Long classSessionId, BookingStatus status);
 
+    @Query("SELECT MAX(b.waitlistPosition) FROM Booking b WHERE b.classSession.id = :sessionId AND b.status = com.studio.booking.entity.BookingStatus.WAITLISTED")
+    Integer findMaxWaitlistPositionByClassSessionId(@Param("sessionId") Long sessionId);
+
+    List<Booking> findByClassSessionIdAndStatusOrderByWaitlistPositionAscCreatedAtAsc(Long classSessionId, BookingStatus status);
+
+    @Query("SELECT b FROM Booking b WHERE b.classSession.id = :sessionId " +
+           "ORDER BY CASE b.status " +
+           "  WHEN com.studio.booking.entity.BookingStatus.BOOKED THEN 1 " +
+           "  WHEN com.studio.booking.entity.BookingStatus.WAITLISTED THEN 2 " +
+           "  WHEN com.studio.booking.entity.BookingStatus.ATTENDED THEN 3 " +
+           "  WHEN com.studio.booking.entity.BookingStatus.NO_SHOW THEN 4 " +
+           "  WHEN com.studio.booking.entity.BookingStatus.CANCELLED THEN 5 " +
+           "  ELSE 6 END ASC, " +
+           "COALESCE(b.waitlistPosition, 999999) ASC, b.createdAt ASC")
+    List<Booking> findBookingsForSessionOrdered(@Param("sessionId") Long sessionId);
+
     @Query("SELECT b.classSession.id, b.status, COUNT(b) FROM Booking b " +
            "WHERE b.classSession.id IN :sessionIds AND b.status IN :statuses " +
            "GROUP BY b.classSession.id, b.status")

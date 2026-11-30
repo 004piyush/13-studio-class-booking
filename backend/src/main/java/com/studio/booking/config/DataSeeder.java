@@ -346,6 +346,8 @@ public class DataSeeder implements CommandLineRunner {
                 staffAlice,
                 "Capacity reached; placed at waitlist position 1"
         );
+        bookingWaitlist1.setWaitlistPosition(1);
+        bookingRepository.save(bookingWaitlist1);
 
         Booking bookingWaitlist2 = createInitialBookingWithAudit(
                 memberMichael,
@@ -354,6 +356,8 @@ public class DataSeeder implements CommandLineRunner {
                 staffBob,
                 "Capacity reached; placed at waitlist position 2"
         );
+        bookingWaitlist2.setWaitlistPosition(2);
+        bookingRepository.save(bookingWaitlist2);
 
         // C. Today HIIT: 2 BOOKED + 1 CANCELLED
         Booking bookingHiit1 = createInitialBookingWithAudit(

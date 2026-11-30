@@ -21,6 +21,12 @@
   @EXIT /B %ERRORLEVEL%
 )
 
+@SET "FALLBACK_MVN=%USERPROFILE%\.m2\wrapper\dists\apache-maven-3.9.9-bin\4nf9hui3q3djbarqar9g711ggc\apache-maven-3.9.9\bin\mvn.cmd"
+@IF EXIST "%FALLBACK_MVN%" (
+  CALL "%FALLBACK_MVN%" %*
+  @EXIT /B %ERRORLEVEL%
+)
+
 @echo Error: maven-wrapper.jar not found and mvn not on PATH.
 @EXIT /B 1
 

@@ -22,6 +22,8 @@ public interface BookingHistoryRepository extends Repository<BookingHistory, Lon
 
     List<BookingHistory> findAll();
 
+    List<BookingHistory> findAllByOrderByCreatedAtDesc();
+
     List<BookingHistory> findByBookingIdOrderByCreatedAtAsc(Long bookingId);
 
     List<BookingHistory> findByBookingIdOrderByCreatedAtDesc(Long bookingId);

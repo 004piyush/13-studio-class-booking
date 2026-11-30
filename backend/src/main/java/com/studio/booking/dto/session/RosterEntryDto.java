@@ -11,8 +11,13 @@ public record RosterEntryDto(
         String memberName,
         String memberEmail,
         BookingStatus status,
+        Integer waitlistPosition,
         LocalDateTime bookedAt
 ) {
+    public RosterEntryDto(Long bookingId, Long memberId, String memberName, String memberEmail, BookingStatus status, LocalDateTime bookedAt) {
+        this(bookingId, memberId, memberName, memberEmail, status, null, bookedAt);
+    }
+
     public static RosterEntryDto fromEntity(Booking booking) {
         if (booking == null) {
             return null;
@@ -23,6 +28,7 @@ public record RosterEntryDto(
                 booking.getMember().getName(),
                 booking.getMember().getEmail(),
                 booking.getStatus(),
+                booking.getWaitlistPosition(),
                 booking.getCreatedAt()
         );
     }

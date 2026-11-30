@@ -74,6 +74,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/sessions/*/bookings/*/attendance").hasAnyRole("STAFF", "INSTRUCTOR")
                         .requestMatchers(HttpMethod.PATCH, "/api/bookings/*/attendance").hasAnyRole("STAFF", "INSTRUCTOR")
 
+                        // Studio-wide booking audit log: STAFF only
+                        .requestMatchers(HttpMethod.GET, "/api/bookings/audit-log").hasRole("STAFF")
+
                         // Read access to schedules, classes, sessions, members, and bookings: STAFF and INSTRUCTOR
                         .requestMatchers(HttpMethod.GET, "/api/classes/**").hasAnyRole("STAFF", "INSTRUCTOR")
                         .requestMatchers(HttpMethod.GET, "/api/sessions/**").hasAnyRole("STAFF", "INSTRUCTOR")

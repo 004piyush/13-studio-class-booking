@@ -62,3 +62,19 @@ below, not necessarily the last one; add a **Later reversed:** line to whichever
 - **Rejected:** Exact `startTime` equality checks or allowing staff to lower session capacity below already-confirmed bookings.
 
 - **Why:** Two classes in the same room or taught by the same instructor can collide even when their start times differ (e.g., a 60-minute class at `09:00` overlaps a class starting at `09:30`), while back-to-back classes (`09:00–10:00` and `10:00–11:00`) are valid and must not trigger false conflicts. Similarly, preventing `capacity < bookedCount` on `PUT /api/sessions/{id}` avoids leaving confirmed members in an overbooked state without explicit cancellations.
+
+## Decision 8
+
+- **Chose:** Separating a non-transactional retry coordinator (`BookingService`) from a `@Transactional(propagation = Propagation.REQUIRES_NEW)` execution bean (`BookingTransactionExecutor`) to handle `ObjectOptimisticLockingFailureException` retries.
+
+- **Rejected:** Retrying inside the same `@Transactional` method or bubbling raw `500` optimistic-lock exceptions directly to the client.
+
+- **Why:** Once a Spring transaction hits an optimistic lock conflict at commit time, its Hibernate persistence context is marked rollback-only and holds stale entity versions; retrying inside that same transaction will fail again. Isolating each attempt in `Propagation.REQUIRES_NEW` ensures every retry reloads a fresh `ClassSession` snapshot and re-evaluates capacity cleanly, automatically routing the second concurrent request onto `WAITLISTED` instead of overselling seats or failing the user's request.
+
+## Decision 9
+
+- **Chose:** Performing cancellation, FIFO waitlist promotion (`ORDER BY waitlistPosition ASC, createdAt ASC`), sequential position re-indexing (`1, 2, ...`), and dual `BookingHistory` inserts within a single atomic transaction.
+
+- **Rejected:** Asynchronous background promotion jobs or leaving gaps in `waitlistPosition` numbers after a promotion.
+
+- **Why:** Promoting the #1 waitlisted member atomically inside the cancellation transaction eliminates any window where a new incoming booking could jump ahead of the waitlist for the newly freed spot. Re-indexing remaining waitlisted positions immediately keeps queue numbers contiguous (`1, 2, 3`) for the UI, and writing separate `BookingHistory` rows for both the cancelled booking (`BOOKED -> CANCELLED`) and the promoted booking (`WAITLISTED -> BOOKED`) ensures complete accountability for every state change.

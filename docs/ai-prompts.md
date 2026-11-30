@@ -106,3 +106,50 @@ If you did not use AI at all, say so here, and describe your process instead.
 - **Fixed missing RBAC enforcement (`SecurityConfig.java`):** Added `@EnableMethodSecurity` so `@PreAuthorize("hasRole('STAFF')")` annotations on controller endpoints are evaluated, and added explicit `HttpMethod` matcher rules (`POST`, `PUT`, `PATCH`, `DELETE` on `/api/classes/**` and `/api/sessions/**` requiring `hasRole("STAFF")`) as defense-in-depth.
 
 - **Verified edge-case guardrails via Postman:** Tested `POST /api/classes` with an `INSTRUCTOR` token to confirm `403 Forbidden`, verified self-co-instructor rejection (`400 Bad Request`), room/instructor overlap conflicts (`409 Conflict`), and capacity-below-booked-count rejection (`400 Bad Request`).
+
+---
+
+## 4. Booking lifecycle, optimistic lock retry, FIFO waitlist promotion, and audit trail
+
+### Prompt
+
+> Build Session 4 inside `backend/src/main/java/com/studio/booking/` covering the Booking Lifecycle, Optimistic Locking Concurrency, Automatic Waitlist Promotion, Attendance Marking, and Immutable Audit Trail:
+>
+> 1. **DTOs (`dto/booking/`):**
+>    - Create request/response records/classes: `CreateBookingRequest` (`sessionId`, `memberId`, optional `note`), `MarkAttendanceRequest` (`status`: `ATTENDED` or `NO_SHOW`, optional `note`), `CancelBookingRequest` (optional `note`), `BookingResponse` (including member summary, session summary, `status`, `waitlistPosition`, `bookedAt`), and `BookingHistoryResponse` (`id`, `bookingId`, `oldStatus`, `newStatus`, `changedByName`, `changedByRole`, `note`, `createdAt`).
+> 2. **Transactional Booking Service with Optimistic Lock Retry (`service/BookingService.java` & `service/BookingTransactionExecutor.java`):**
+>    - Separate the retry wrapper (`BookingService`) from the `@Transactional(propagation = Propagation.REQUIRES_NEW)` execution bean (`BookingTransactionExecutor`) so `ObjectOptimisticLockingFailureException` on `ClassSession` (`@Version`) triggers a clean reload and retry (up to 3 attempts) in a fresh transaction—preventing double-booking of the last spot without failing valid requests that can cleanly spill onto the waitlist.
+>    - **Create Booking (`POST /api/bookings` — `ROLE_STAFF`):**
+>      - Validate `ClassSession` exists and is not in the past, and `Member` exists with an active membership (`membershipExpiryDate >= session.sessionDate`; reject expired memberships with `400 Bad Request`).
+>      - Reject duplicate active bookings (`BOOKED` or `WAITLISTED`) for the same member and session (`409 Conflict`).
+>      - Count current `BOOKED` reservations for the session: if `bookedCount < session.capacity`, create with `BookingStatus.BOOKED` (`waitlistPosition = null`); otherwise create with `BookingStatus.WAITLISTED` and assign the next sequential `waitlistPosition` (`maxPosition + 1`).
+>      - Increment/touch `ClassSession` version/timestamp so concurrent transactions detect contention via `@Version`.
+>      - Append an immutable `BookingHistory` entry (`oldStatus = null`, `newStatus = BOOKED` or `WAITLISTED`, `changedByUser = currentUser`, `note`).
+>    - **Cancel Booking (`POST /api/bookings/{id}/cancel` — `ROLE_STAFF`):**
+>      - Reject cancelling already `CANCELLED`, `ATTENDED`, or `NO_SHOW` bookings (`400 Bad Request`).
+>      - Transition target booking to `CANCELLED` (clearing `waitlistPosition` if waitlisted) and append a `BookingHistory` record.
+>      - **Automatic FIFO Waitlist Promotion:** If the cancelled booking had status `BOOKED`, find the earliest `WAITLISTED` booking for that session (`ORDER BY waitlistPosition ASC, createdAt ASC`), promote it to `BOOKED` (`waitlistPosition = null`), re-index remaining `WAITLISTED` positions (`1, 2, ...`), and append a second `BookingHistory` record for the promoted booking (`oldStatus = WAITLISTED`, `newStatus = BOOKED`, note indicating automatic waitlist promotion).
+>    - **Mark Attendance (`PATCH /api/bookings/{id}/attendance` — `ROLE_STAFF` or `ROLE_INSTRUCTOR`):**
+>      - Allow only `ATTENDED` or `NO_SHOW` as target status, and require the booking to currently be `BOOKED` (`400 Bad Request` if `WAITLISTED` or `CANCELLED`).
+>      - **Ownership Check:** If the caller has `ROLE_INSTRUCTOR`, verify they are either `primaryInstructor` or in `coInstructors` for that booking's `ClassSession`; otherwise throw `AccessDeniedException` (`403 Forbidden`).
+>      - Update status and append a `BookingHistory` entry (`oldStatus = BOOKED`, `newStatus = ATTENDED/NO_SHOW`).
+>    - **Read Endpoints:**
+>      - `GET /api/sessions/{sessionId}/bookings` (`STAFF` or `INSTRUCTOR`): Return `BOOKED` and `WAITLISTED` (plus historical) bookings ordered cleanly.
+>      - `GET /api/bookings/{id}/history` (`STAFF` or `INSTRUCTOR`): Return full chronological `BookingHistory` for a booking.
+>      - `GET /api/bookings/audit-log` (`STAFF`): Return recent studio-wide `BookingHistory` entries across all sessions for operations review.
+> 3. **Security & Controller (`controller/BookingController.java`, `SecurityConfig.java`):**
+>    - Wire endpoints in `BookingController` and ensure `SecurityConfig` restricts `POST /api/bookings` and `POST /api/bookings/{id}/cancel` to `hasRole("STAFF")` while allowing `hasAnyRole("STAFF", "INSTRUCTOR")` on `PATCH /api/bookings/{id}/attendance` (with service-level instructor ownership enforcement).
+> 4. **Integration & Concurrency Tests:**
+>    - Add tests verifying: (a) capacity-to-waitlist overflow, (b) cancelling a `BOOKED` reservation automatically promotes waitlist position #1 and logs both `BookingHistory` entries, (c) an `INSTRUCTOR` who is *not* assigned to a session gets `403 Forbidden` when marking attendance, and (d) concurrent booking requests for the final seat never exceed `session.capacity`.
+
+### What you got
+
+- Generated `BookingController`, `BookingService`, `BookingTransactionExecutor` (using `Propagation.REQUIRES_NEW` to retry `ObjectOptimisticLockingFailureException` cleanly up to 3 times), booking/history DTOs, and automated integration/concurrency tests.
+
+- Implemented capacity-to-waitlist overflow, automatic FIFO waitlist promotion with position re-indexing on cancellation, instructor session-ownership checks on attendance marking, and append-only `BookingHistory` audit logging.
+
+### What you corrected
+
+- **Manual backend code refinements & edge-case cleanup:** Reviewed the generated booking service, controller, and security mappings, manually adjusting code details around validation/response handling and verifying clean compilation and test execution.
+
+- **Adjusted Postman verification workflow for past-session validation & seed date rollover:** During Postman testing, attempting to book into an earlier seeded full session (`sessionId: 2`) returned `400 Bad Request` (`"Cannot book a session that has already started or taken place in the past"`) after the system clock crossed midnight into December 1. Confirmed the past-session guard was working as intended, then created a dedicated future `capacity: 1` test session via `POST /api/sessions` to deterministically verify full-capacity waitlist overflow (`waitlistPosition: 1`), automatic FIFO promotion upon cancellation, two-entry `BookingHistory` audit logs, and `403 Forbidden` instructor ownership enforcement.

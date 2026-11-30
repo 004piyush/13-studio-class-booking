@@ -1,9 +1,11 @@
 package com.studio.booking.controller;
 
+import com.studio.booking.dto.booking.BookingResponse;
 import com.studio.booking.dto.session.CreateSessionRequest;
 import com.studio.booking.dto.session.SessionResponse;
 import com.studio.booking.dto.session.UpdateSessionRequest;
 import com.studio.booking.security.CustomUserDetails;
+import com.studio.booking.service.BookingService;
 import com.studio.booking.service.ClassSessionService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -21,9 +23,11 @@ import java.util.List;
 public class ClassSessionController {
 
     private final ClassSessionService classSessionService;
+    private final BookingService bookingService;
 
-    public ClassSessionController(ClassSessionService classSessionService) {
+    public ClassSessionController(ClassSessionService classSessionService, BookingService bookingService) {
         this.classSessionService = classSessionService;
+        this.bookingService = bookingService;
     }
 
     @GetMapping
@@ -52,6 +56,16 @@ public class ClassSessionController {
     ) {
         SessionResponse response = classSessionService.getSessionById(id, currentUser);
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{id}/bookings")
+    @PreAuthorize("hasAnyRole('STAFF', 'INSTRUCTOR')")
+    public ResponseEntity<List<BookingResponse>> getSessionBookings(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        List<BookingResponse> bookings = bookingService.getBookingsForSession(id, currentUser);
+        return ResponseEntity.ok(bookings);
     }
 
     @PostMapping

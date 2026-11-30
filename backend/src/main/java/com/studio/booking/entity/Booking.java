@@ -31,6 +31,9 @@ public class Booking {
     @Column(nullable = false, length = 32)
     private BookingStatus status;
 
+    @Column(name = "waitlist_position")
+    private Integer waitlistPosition;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -44,6 +47,13 @@ public class Booking {
         this.member = member;
         this.classSession = classSession;
         this.status = status;
+    }
+
+    public Booking(Member member, ClassSession classSession, BookingStatus status, Integer waitlistPosition) {
+        this.member = member;
+        this.classSession = classSession;
+        this.status = status;
+        this.waitlistPosition = waitlistPosition;
     }
 
     @PrePersist
@@ -87,6 +97,14 @@ public class Booking {
 
     public void setStatus(BookingStatus status) {
         this.status = status;
+    }
+
+    public Integer getWaitlistPosition() {
+        return waitlistPosition;
+    }
+
+    public void setWaitlistPosition(Integer waitlistPosition) {
+        this.waitlistPosition = waitlistPosition;
     }
 
     public LocalDateTime getCreatedAt() {
