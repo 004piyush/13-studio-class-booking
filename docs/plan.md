@@ -42,7 +42,7 @@ I built **bottom-up from data invariants to business transactions to UI**, rathe
 | **Session 2** | Spring Security, JWT auth, RBAC & demo data seeder | 2.0 hrs | ~3.0 hrs | Built Spring Data repositories, JJWT 0.12.x stateless filter chain (`STAFF` vs. `INSTRUCTOR` RBAC), `/api/auth/login` & `/me`, `@RestControllerAdvice` error envelope, `JwtServiceTest`, and idempotent `DataSeeder` with edge-case bookings. |
 | **Session 3** | StudioClass & ClassSession CRUD + soft-archive logic | 2.0 hrs | ~2.5 hrs | Built `StudioClass` & `ClassSession` CRUD, soft-archiving, room/instructor overlap checks, and capacity guards; caught and fixed missing `@EnableMethodSecurity` during Postman negative RBAC testing. |
 | **Session 4** | Booking concurrency (`@Version`), waitlist promotion & `BookingHistory` | 3.0 hrs | ~2.5 hrs | Separated `BookingService` retry coordinator from `REQUIRES_NEW` `BookingTransactionExecutor`, wired capacity-to-waitlist overflow, atomic FIFO promotion + position re-indexing, instructor ownership checks on attendance, and immutable `BookingHistory` audit logging; verified via unit/concurrency tests and Postman. |
-| **Session 5** | Schedule filters, recurring session generator & smart expiry alerts | 2.5 hrs | *TBD* | — |
+| **Session 5** | Schedule filters, recurring session generator & smart expiry alerts | 2.5 hrs | ~2.0 hrs |Built `Member` CRUD, renewal & `dismissed_for_expiry_date` alert dismissal endpoints, and weekly recurring session generator with holiday/conflict skip reporting.|
 | **Session 6** | React UI, Today's Ops dashboard, Render/Vercel deploy & final docs | 3.5 hrs | *TBD* | — |
 | **Total** | **End-to-End Delivery** | **15.0 hrs** | *In Progress* | — |
 

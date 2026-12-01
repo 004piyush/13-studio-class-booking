@@ -77,6 +77,9 @@ public class SecurityConfig {
                         // Studio-wide booking audit log: STAFF only
                         .requestMatchers(HttpMethod.GET, "/api/bookings/audit-log").hasRole("STAFF")
 
+                        // Expiring membership alert banner: STAFF only
+                        .requestMatchers(HttpMethod.GET, "/api/members/expiring-alerts").hasRole("STAFF")
+
                         // Read access to schedules, classes, sessions, members, and bookings: STAFF and INSTRUCTOR
                         .requestMatchers(HttpMethod.GET, "/api/classes/**").hasAnyRole("STAFF", "INSTRUCTOR")
                         .requestMatchers(HttpMethod.GET, "/api/sessions/**").hasAnyRole("STAFF", "INSTRUCTOR")

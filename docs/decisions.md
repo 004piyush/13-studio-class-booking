@@ -78,3 +78,11 @@ below, not necessarily the last one; add a **Later reversed:** line to whichever
 - **Rejected:** Asynchronous background promotion jobs or leaving gaps in `waitlistPosition` numbers after a promotion.
 
 - **Why:** Promoting the #1 waitlisted member atomically inside the cancellation transaction eliminates any window where a new incoming booking could jump ahead of the waitlist for the newly freed spot. Re-indexing remaining waitlisted positions immediately keeps queue numbers contiguous (`1, 2, 3`) for the UI, and writing separate `BookingHistory` rows for both the cancelled booking (`BOOKED -> CANCELLED`) and the promoted booking (`WAITLISTED -> BOOKED`) ensures complete accountability for every state change.
+
+## Decision 10
+
+- **Chose:** Partial-success batch scheduling for `POST /api/sessions/recurring` (persisting valid dates while returning structured `skippedDates` with reasons) capped at an 84-day (12-week) window.
+
+- **Rejected:** All-or-nothing batch rollback on the first conflict/holiday or unbounded recurrence ranges.
+
+- **Why:** When staff generate a 6-to-12-week class series, hitting a single studio holiday (`skipDates`) or one existing room/instructor conflict should not force them to abort and recreate the entire schedule manually; returning `{ createdCount, skippedCount, createdSessions, skippedDates }` lets valid sessions publish immediately while giving staff exact visibility into which dates need manual adjustment, and capping the horizon at 84 days prevents accidental multi-year row floods.

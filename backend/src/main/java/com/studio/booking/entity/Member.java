@@ -28,6 +28,9 @@ public class Member {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @Column(length = 32)
+    private String phone;
+
     @NotNull
     @Column(name = "membership_expiry_date", nullable = false)
     private LocalDate membershipExpiryDate;
@@ -54,6 +57,13 @@ public class Member {
     public Member(String name, String email, LocalDate membershipExpiryDate) {
         this.name = name;
         this.email = email;
+        this.membershipExpiryDate = membershipExpiryDate;
+    }
+
+    public Member(String name, String email, String phone, LocalDate membershipExpiryDate) {
+        this.name = name;
+        this.email = email;
+        this.phone = phone;
         this.membershipExpiryDate = membershipExpiryDate;
     }
 
@@ -90,6 +100,14 @@ public class Member {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
     }
 
     public LocalDate getMembershipExpiryDate() {

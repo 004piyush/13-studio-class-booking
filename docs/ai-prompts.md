@@ -153,3 +153,44 @@ If you did not use AI at all, say so here, and describe your process instead.
 - **Manual backend code refinements & edge-case cleanup:** Reviewed the generated booking service, controller, and security mappings, manually adjusting code details around validation/response handling and verifying clean compilation and test execution.
 
 - **Adjusted Postman verification workflow for past-session validation & seed date rollover:** During Postman testing, attempting to book into an earlier seeded full session (`sessionId: 2`) returned `400 Bad Request` (`"Cannot book a session that has already started or taken place in the past"`) after the system clock crossed midnight into December 1. Confirmed the past-session guard was working as intended, then created a dedicated future `capacity: 1` test session via `POST /api/sessions` to deterministically verify full-capacity waitlist overflow (`waitlistPosition: 1`), automatic FIFO promotion upon cancellation, two-entry `BookingHistory` audit logs, and `403 Forbidden` instructor ownership enforcement.
+
+## 5. Member management, smart expiry alert dismissal, and weekly recurring session generation
+
+### Prompt
+
+> Build Session 5 inside `backend/src/main/java/com/studio/booking/` covering Member Management, Smart Expiry Alerts, and Weekly Recurring Session Generation:
+>
+> 1. **Member DTOs, Service & Controller (`dto/member/`, `service/MemberService.java`, `controller/MemberController.java`):**
+>    - Create `CreateMemberRequest`, `UpdateMemberRequest`, `RenewMembershipRequest` (`newExpiryDate` or `monthsToAdd`), and `MemberResponse` (including computed `membershipStatus`: `ACTIVE`, `EXPIRING_SOON` within 7 days, or `EXPIRED`, plus `isAlertVisible`).
+>    - `GET /api/members`: Accessible to `ROLE_STAFF` and `ROLE_INSTRUCTOR`; support optional `?search=` (name/email/phone) and `?status=` (`ACTIVE`, `EXPIRING_SOON`, `EXPIRED`) filters.
+>    - `POST /api/members`, `PUT /api/members/{id}`, and `PATCH /api/members/{id}/renew`: Restricted to `ROLE_STAFF`. Validate unique email (`409 Conflict`) and valid expiry date.
+>    - **Smart Expiry Banner & Dismissal (`GET /api/members/expiring-alerts` & `PATCH /api/members/{id}/dismiss-expiry-alert` — `ROLE_STAFF`):**
+>      - `GET /api/members/expiring-alerts`: Return members where `membershipExpiryDate` is between `CURRENT_DATE` and `CURRENT_DATE + 7 days` AND `(dismissedForExpiryDate IS NULL OR dismissedForExpiryDate != membershipExpiryDate)`.
+>      - `PATCH /api/members/{id}/dismiss-expiry-alert`: Set `member.dismissedForExpiryDate = member.membershipExpiryDate` so the alert stays dismissed for this specific expiration date, but automatically reappears if the member later renews to a new future expiry date.
+> 2. **Weekly Recurring Session Generator (`dto/session/RecurringSessionRequest.java`, `dto/session/RecurringSessionResult.java`, `service/ClassSessionService.java`, `controller/ClassSessionController.java`):**
+>    - `POST /api/sessions/recurring` (`ROLE_STAFF`): Accept `classId`, `startDate`, `endDate`, `daysOfWeek` (list of `DayOfWeek`), `startTime`, `durationMinutes`, `capacity`, `room`, `primaryInstructorId`, `coInstructorIds`, and optional `skipDates` (list of `LocalDate` holidays/studio closures).
+>    - Validate `endDate >= startDate` (cap range to 12 weeks / 84 days with `400 Bad Request` if exceeded), non-empty `daysOfWeek`, active `StudioClass`, and valid `INSTRUCTOR` roles.
+>    - Iterate date-by-date from `startDate` to `endDate` for matching `daysOfWeek`:
+>      - If the date is in `skipDates`, record it in `skippedDates` with reason `"Excluded holiday/closure date"`.
+>      - If the date has a room or instructor time-overlap conflict with existing sessions, skip it without aborting the batch and record it in `skippedDates` with the specific conflict reason.
+>      - Otherwise persist the new `ClassSession` and add it to `createdSessions`.
+>    - Return `201 Created` with `{ createdCount, skippedCount, createdSessions, skippedDates }`.
+> 3. **Security & Tests:**
+>    - Ensure `SecurityConfig.java` enforces `ROLE_STAFF` on member creation/updates/renewals/alert-dismissal and `POST /api/sessions/recurring` alongside `@PreAuthorize("hasRole('STAFF')")`.
+>    - Add unit/integration tests verifying: (a) dismissing an expiry alert hides it for the current `membershipExpiryDate` and automatically resurfaces it after renewing `membershipExpiryDate`, and (b) recurring session generation skips conflicting dates and `skipDates` while creating valid occurrences.
+
+### What you got
+
+- Generated `MemberController`, `MemberService`, member DTOs (`CreateMemberRequest`, `UpdateMemberRequest`, `RenewMembershipRequest`, `MemberResponse` with computed `membershipStatus` and `isAlertVisible`), and smart expiry alert endpoints (`GET /api/members/expiring-alerts`, `PATCH /api/members/{id}/dismiss-expiry-alert`).
+
+- Added weekly recurring session generation (`POST /api/sessions/recurring`, `RecurringSessionRequest`, `RecurringSessionResult`) with 84-day max window validation, holiday `skipDates` exclusions, and partial-success room/instructor conflict skipping.
+
+- Updated `SecurityConfig.java` with defense-in-depth `ROLE_STAFF` matchers and added unit/integration tests covering date-keyed alert dismissal resurfacing and recurring batch skips.
+
+### What you corrected
+
+- **Hardened renewal payload validation & base-date calculation (`MemberService.java` / `RenewMembershipRequest.java`):** Ensured `renewMembership()` rejects ambiguous payloads where both `newExpiryDate` and `monthsToAdd` are null or non-positive (`400 Bad Request`), and anchored `monthsToAdd` extensions to `max(member.getMembershipExpiryDate(), LocalDate.now())` so renewing an already-expired member grants full forward coverage rather than extending a past date.
+
+- **Checked intra-batch instructor/room conflicts during recurring generation (`ClassSessionService.java`):** Verified that each newly persisted `ClassSession` inside the `POST /api/sessions/recurring` loop is immediately visible to subsequent date iterations and guarded against duplicate `daysOfWeek` entries (converting to a `Set<DayOfWeek>`), preventing duplicate or overlapping sessions within the same batch request.
+
+- **Aligned `SecurityConfig.java` HTTP matchers with member & recurring routes:** Confirmed `POST /api/sessions/recurring` and `PATCH /api/members/*/dismiss-expiry-alert` are explicitly restricted to `hasRole("STAFF")` in `SecurityFilterChain` alongside `@PreAuthorize` annotations.

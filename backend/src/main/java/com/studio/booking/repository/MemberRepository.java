@@ -18,14 +18,21 @@ public interface MemberRepository extends JpaRepository<Member, Long>, JpaSpecif
 
     boolean existsByEmail(String email);
 
+    boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
+
     /**
-     * Fetches members whose membership expires on or before the given threshold (e.g. within 7 days)
+     * Fetches members whose membership expires within the 7-day warning window [today, threshold]
      * and whose alert has not been dismissed for their current membership expiry date.
      * When a member renews and their membershipExpiryDate is extended, this query automatically
      * surfaces their upcoming expiration once it enters the new 7-day window.
      */
-    @Query("SELECT m FROM Member m WHERE m.membershipExpiryDate <= :threshold " +
+    @Query("SELECT m FROM Member m WHERE m.membershipExpiryDate BETWEEN :today AND :threshold " +
            "AND (m.dismissedForExpiryDate IS NULL OR m.dismissedForExpiryDate != m.membershipExpiryDate) " +
-           "ORDER BY m.membershipExpiryDate ASC")
-    List<Member> findExpiringMembersWithActiveAlerts(@Param("threshold") LocalDate threshold);
+           "ORDER BY m.membershipExpiryDate ASC, m.name ASC")
+    List<Member> findExpiringMembersWithActiveAlerts(
+            @Param("today") LocalDate today,
+            @Param("threshold") LocalDate threshold
+    );
 }

@@ -1,6 +1,8 @@
 package com.studio.booking.service;
 
 import com.studio.booking.dto.session.CreateSessionRequest;
+import com.studio.booking.dto.session.RecurringSessionRequest;
+import com.studio.booking.dto.session.RecurringSessionResult;
 import com.studio.booking.dto.session.RosterEntryDto;
 import com.studio.booking.dto.session.SessionResponse;
 import com.studio.booking.dto.session.UpdateSessionRequest;
@@ -20,13 +22,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
 public class ClassSessionService {
+
+    private static final int MAX_RECURRING_DAYS = 84;
 
     private final ClassSessionRepository classSessionRepository;
     private final StudioClassRepository studioClassRepository;
@@ -170,6 +177,116 @@ public class ClassSessionService {
     }
 
     @Transactional
+    public RecurringSessionResult createRecurringSessions(RecurringSessionRequest request) {
+        if (request.endDate().isBefore(request.startDate())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "End date must be on or after start date"
+            );
+        }
+
+        // Cap batch generation to 12 weeks (84 days) to keep schedule generation bounded
+        long rangeDays = ChronoUnit.DAYS.between(request.startDate(), request.endDate());
+        if (rangeDays > MAX_RECURRING_DAYS) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Recurring schedule date range cannot exceed 12 weeks (84 days)"
+            );
+        }
+
+        if (request.daysOfWeek() == null || request.daysOfWeek().isEmpty() || request.daysOfWeek().stream().anyMatch(Objects::isNull)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "At least one valid day of the week must be selected"
+            );
+        }
+
+        StudioClass studioClass = studioClassRepository.findById(request.classId())
+                .orElseThrow(() -> new EntityNotFoundException("Studio class not found with id: " + request.classId()));
+
+        if (studioClass.isArchived()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Cannot schedule recurring sessions for archived class '" + studioClass.getTitle() + "'"
+            );
+        }
+
+        int duration = request.durationMinutes() != null ? request.durationMinutes() : studioClass.getDefaultDurationMinutes();
+        int capacity = request.capacity() != null ? request.capacity() : studioClass.getDefaultCapacity();
+        if (duration <= 0 || capacity <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duration and capacity must be greater than 0");
+        }
+
+        LocalTime endTime = validateAndComputeEndTime(request.startTime(), duration);
+        User primaryInstructor = validateInstructorRole(request.primaryInstructorId(), "Primary instructor");
+        Set<User> coInstructors = resolveCoInstructors(request.primaryInstructorId(), request.coInstructorIds());
+        String normalizedRoom = request.room().trim();
+
+        Set<DayOfWeek> targetDays = EnumSet.copyOf(request.daysOfWeek());
+        Set<LocalDate> skipDateSet = request.skipDates() == null
+                ? Set.of()
+                : request.skipDates().stream().filter(Objects::nonNull).collect(Collectors.toSet());
+
+        // Prefetch existing sessions across the full date window in one query to avoid N+1 conflict checks
+        Map<LocalDate, List<ClassSession>> existingByDate = classSessionRepository
+                .findBySessionDateBetweenOrderBySessionDateAscStartTimeAsc(request.startDate(), request.endDate())
+                .stream()
+                .collect(Collectors.groupingBy(ClassSession::getSessionDate));
+
+        List<SessionResponse> createdSessions = new ArrayList<>();
+        List<RecurringSessionResult.SkippedDateEntry> skippedDates = new ArrayList<>();
+
+        for (LocalDate date = request.startDate(); !date.isAfter(request.endDate()); date = date.plusDays(1)) {
+            if (!targetDays.contains(date.getDayOfWeek())) {
+                continue;
+            }
+
+            if (skipDateSet.contains(date)) {
+                skippedDates.add(new RecurringSessionResult.SkippedDateEntry(date, "Excluded holiday/closure date"));
+                continue;
+            }
+
+            List<ClassSession> existingOnDate = existingByDate.getOrDefault(date, List.of());
+            Optional<String> conflictReason = findTimeConflictReason(
+                    existingOnDate,
+                    date,
+                    request.startTime(),
+                    endTime,
+                    normalizedRoom,
+                    primaryInstructor,
+                    coInstructors,
+                    null
+            );
+
+            if (conflictReason.isPresent()) {
+                skippedDates.add(new RecurringSessionResult.SkippedDateEntry(date, conflictReason.get()));
+                continue;
+            }
+
+            ClassSession session = new ClassSession(
+                    studioClass,
+                    date,
+                    request.startTime(),
+                    duration,
+                    capacity,
+                    normalizedRoom,
+                    primaryInstructor
+            );
+            session.setCoInstructors(new HashSet<>(coInstructors));
+
+            ClassSession saved = classSessionRepository.save(session);
+            createdSessions.add(SessionResponse.of(saved, 0L, 0L, List.of(), List.of()));
+        }
+
+        return new RecurringSessionResult(
+                createdSessions.size(),
+                skippedDates.size(),
+                createdSessions,
+                skippedDates
+        );
+    }
+
+    @Transactional
     public SessionResponse updateSession(Long id, UpdateSessionRequest request) {
         ClassSession session = classSessionRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Session not found with id: " + id));
@@ -286,6 +403,17 @@ public class ClassSessionService {
         return result;
     }
 
+    private LocalTime validateAndComputeEndTime(LocalTime startTime, int durationMinutes) {
+        if (durationMinutes >= 1440) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Session duration cannot span past midnight");
+        }
+        LocalTime endTime = startTime.plusMinutes(durationMinutes);
+        if (endTime.isBefore(startTime)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Session cannot span past midnight");
+        }
+        return endTime;
+    }
+
     private void checkForTimeConflicts(
             LocalDate sessionDate,
             LocalTime startTime,
@@ -295,13 +423,35 @@ public class ClassSessionService {
             Set<User> coInstructors,
             Long excludeSessionId
     ) {
-        LocalTime endTime = startTime.plusMinutes(durationMinutes);
-        if (endTime.isBefore(startTime)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Session cannot span past midnight");
-        }
-
+        LocalTime endTime = validateAndComputeEndTime(startTime, durationMinutes);
         List<ClassSession> existingSessions = classSessionRepository.findBySessionDate(sessionDate);
 
+        Optional<String> conflictReason = findTimeConflictReason(
+                existingSessions,
+                sessionDate,
+                startTime,
+                endTime,
+                room,
+                primaryInstructor,
+                coInstructors,
+                excludeSessionId
+        );
+
+        if (conflictReason.isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, conflictReason.get());
+        }
+    }
+
+    private Optional<String> findTimeConflictReason(
+            List<ClassSession> existingSessions,
+            LocalDate sessionDate,
+            LocalTime startTime,
+            LocalTime endTime,
+            String room,
+            User primaryInstructor,
+            Set<User> coInstructors,
+            Long excludeSessionId
+    ) {
         Set<Long> targetInstructorIds = new HashSet<>();
         targetInstructorIds.add(primaryInstructor.getId());
         if (coInstructors != null) {
@@ -323,22 +473,17 @@ public class ClassSessionService {
                 continue;
             }
 
-            // Room conflict check
             if (existing.getRoom().trim().equalsIgnoreCase(room.trim())) {
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        String.format(
-                                "Room '%s' has a scheduling conflict with session '%s' (%s - %s) on %s",
-                                room.trim(),
-                                existing.getStudioClass().getTitle(),
-                                existingStart,
-                                existingEnd,
-                                sessionDate
-                        )
-                );
+                return Optional.of(String.format(
+                        "Room '%s' has a scheduling conflict with session '%s' (%s - %s) on %s",
+                        room.trim(),
+                        existing.getStudioClass().getTitle(),
+                        existingStart,
+                        existingEnd,
+                        sessionDate
+                ));
             }
 
-            // Instructor conflict check
             Set<Long> existingInstructorIds = new HashSet<>();
             existingInstructorIds.add(existing.getPrimaryInstructor().getId());
             existing.getCoInstructors().forEach(ci -> existingInstructorIds.add(ci.getId()));
@@ -353,19 +498,18 @@ public class ClassSessionService {
                                     .map(User::getName)
                                     .orElse("Instructor ID " + instructorId);
 
-                    throw new ResponseStatusException(
-                            HttpStatus.CONFLICT,
-                            String.format(
-                                "Instructor '%s' has a scheduling conflict with session '%s' (%s - %s) on %s",
-                                instructorName,
-                                existing.getStudioClass().getTitle(),
-                                existingStart,
-                                existingEnd,
-                                sessionDate
-                            )
-                    );
+                    return Optional.of(String.format(
+                            "Instructor '%s' has a scheduling conflict with session '%s' (%s - %s) on %s",
+                            instructorName,
+                            existing.getStudioClass().getTitle(),
+                            existingStart,
+                            existingEnd,
+                            sessionDate
+                    ));
                 }
             }
         }
+
+        return Optional.empty();
     }
 }

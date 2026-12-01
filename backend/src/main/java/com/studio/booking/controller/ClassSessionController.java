@@ -2,6 +2,8 @@ package com.studio.booking.controller;
 
 import com.studio.booking.dto.booking.BookingResponse;
 import com.studio.booking.dto.session.CreateSessionRequest;
+import com.studio.booking.dto.session.RecurringSessionRequest;
+import com.studio.booking.dto.session.RecurringSessionResult;
 import com.studio.booking.dto.session.SessionResponse;
 import com.studio.booking.dto.session.UpdateSessionRequest;
 import com.studio.booking.security.CustomUserDetails;
@@ -75,7 +77,16 @@ public class ClassSessionController {
     ) {
         SessionResponse response = classSessionService.createSession(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }   
+    }
+
+    @PostMapping("/recurring")
+    @PreAuthorize("hasRole('STAFF')")
+    public ResponseEntity<RecurringSessionResult> createRecurringSessions(
+            @Valid @RequestBody RecurringSessionRequest request
+    ) {
+        RecurringSessionResult result = classSessionService.createRecurringSessions(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(result);
+    }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('STAFF')")
