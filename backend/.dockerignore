@@ -1,0 +1,20 @@
+# Build artifacts
+target/
+
+# Version control
+.git/
+.gitignore
+
+# Environment files & local secrets
+.env
+.env.*
+
+# Logs & OS junk
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE / Editor metadata
+.idea/
+.vscode/
+*.iml
