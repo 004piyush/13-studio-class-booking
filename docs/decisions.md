@@ -86,3 +86,19 @@ below, not necessarily the last one; add a **Later reversed:** line to whichever
 - **Rejected:** All-or-nothing batch rollback on the first conflict/holiday or unbounded recurrence ranges.
 
 - **Why:** When staff generate a 6-to-12-week class series, hitting a single studio holiday (`skipDates`) or one existing room/instructor conflict should not force them to abort and recreate the entire schedule manually; returning `{ createdCount, skippedCount, createdSessions, skippedDates }` lets valid sessions publish immediately while giving staff exact visibility into which dates need manual adjustment, and capping the horizon at 84 days prevents accidental multi-year row floods.
+
+## Decision 11
+
+- **Chose:** Treating `NO_SHOW` as a terminal post-session attendance status that retains the held spot without triggering automatic waitlist promotion, reserving auto-promotion strictly for pre-session `CANCELLED` transitions.
+
+- **Rejected:** Auto-promoting the #1 waitlisted member when an instructor marks a booked member as `NO_SHOW` during or after class start.
+
+- **Why:** A cancellation releases a seat in advance so a waitlisted member can be notified and attend, whereas a `NO_SHOW` occurs at check-in after the reservation window has closed and the spot was already held. Auto-promoting remote waitlisted members mid-class would create phantom bookings for members not present at the studio and corrupt post-session attendance counts (`BOOKED`, `ATTENDED`, and `NO_SHOW` collectively account for held capacity; staff can explicitly `CANCEL` an absent member's booking if a waitlisted walk-in is physically at the desk).
+
+## Decision 12
+
+- **Chose:** Computing instructor upcoming session counts and `Next` session previews using full end-of-session timestamps (`sessionDate > today || (sessionDate == today && startTime.plusMinutes(durationMinutes).isAfter(now))`).
+
+- **Rejected:** Date-only comparisons (`sessionDate >= today`).
+
+- **Why:** Date-only filtering kept morning classes (such as a `10:00 AM` session) labeled as `Upcoming` and `Next` on the Instructors Directory throughout the afternoon and evening after the class had already finished. Comparing the session's computed end time against current wall-clock time ensures completed same-day sessions roll off the upcoming queue automatically while preserving later-today and future-date assignments.

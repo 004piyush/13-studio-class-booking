@@ -45,4 +45,12 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, Long
     boolean isUserInstructorOfSession(@Param("sessionId") Long sessionId, @Param("userId") Long userId);
 
     List<ClassSession> findByRoomAndSessionDate(String room, LocalDate sessionDate);
+
+    @Query("SELECT DISTINCT cs FROM ClassSession cs " +
+           "JOIN FETCH cs.studioClass " +
+           "JOIN FETCH cs.primaryInstructor " +
+           "LEFT JOIN FETCH cs.coInstructors " +
+           "WHERE cs.sessionDate >= :today " +
+           "ORDER BY cs.sessionDate ASC, cs.startTime ASC")
+    List<ClassSession> findSessionsFromDateWithDetails(@Param("today") LocalDate today);
 }

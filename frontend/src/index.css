@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: #F5F4F0;
+  --color-surface: #FFFFFF;
+  --color-ink: #141518;
+  --color-ink-muted: #5E626A;
+  --color-line: #E0DDD6;
+  --color-studio: #1B3B6F;
+  --color-studio-hover: #142D57;
+  --color-studio-soft: #EAEFF8;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    scroll-behavior: smooth;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #F5F4F0;
+    color: #141518;
+  }
+
+  html.dark body {
+    background-color: #0D0F12;
+    color: #F0F2F5;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

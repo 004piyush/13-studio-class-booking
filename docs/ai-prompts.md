@@ -154,6 +154,8 @@ If you did not use AI at all, say so here, and describe your process instead.
 
 - **Adjusted Postman verification workflow for past-session validation & seed date rollover:** During Postman testing, attempting to book into an earlier seeded full session (`sessionId: 2`) returned `400 Bad Request` (`"Cannot book a session that has already started or taken place in the past"`) after the system clock crossed midnight into December 1. Confirmed the past-session guard was working as intended, then created a dedicated future `capacity: 1` test session via `POST /api/sessions` to deterministically verify full-capacity waitlist overflow (`waitlistPosition: 1`), automatic FIFO promotion upon cancellation, two-entry `BookingHistory` audit logs, and `403 Forbidden` instructor ownership enforcement.
 
+---
+
 ## 5. Member management, smart expiry alert dismissal, and weekly recurring session generation
 
 ### Prompt
@@ -194,3 +196,58 @@ If you did not use AI at all, say so here, and describe your process instead.
 - **Checked intra-batch instructor/room conflicts during recurring generation (`ClassSessionService.java`):** Verified that each newly persisted `ClassSession` inside the `POST /api/sessions/recurring` loop is immediately visible to subsequent date iterations and guarded against duplicate `daysOfWeek` entries (converting to a `Set<DayOfWeek>`), preventing duplicate or overlapping sessions within the same batch request.
 
 - **Aligned `SecurityConfig.java` HTTP matchers with member & recurring routes:** Confirmed `POST /api/sessions/recurring` and `PATCH /api/members/*/dismiss-expiry-alert` are explicitly restricted to `hasRole("STAFF")` in `SecurityFilterChain` alongside `@PreAuthorize` annotations.
+
+---
+
+## 6. React frontend scaffold, role-based views, and manual post-scaffold engineering
+
+### Prompt
+
+> Build Session 6: the complete React frontend inside `frontend/` (Vite + React + Tailwind CSS) connected to our Spring Boot REST API (`VITE_API_BASE_URL`, defaulting to `http://localhost:8080`), plus CORS configuration on the backend:
+>
+> 1. **Backend CORS Configuration (`backend/.../config/CorsConfig.java` or `SecurityConfig.java`):**
+>    - Configure CORS to allow `http://localhost:5173` and a configurable `FRONTEND_URL` environment variable (`ALLOWED_ORIGINS`), allowing `GET, POST, PUT, PATCH, DELETE, OPTIONS` and `Authorization, Content-Type` headers.
+>
+> 2. **Authentication & Role-Aware Shell (`frontend/src/`):**
+>    - **Login Screen (`/login`):** Clean, structured studio login form (`POST /api/auth/login`) with one-click demo credential autofill buttons for `STAFF` and `INSTRUCTOR` accounts so reviewers can test both roles immediately. Store JWT + user profile in auth context/localStorage and attach `Authorization: Bearer <token>` via an Axios/fetch API client that auto-redirects to `/login` on `401`.
+>    - **Role-Based Navigation:**
+>      - `STAFF` sees: **Today's Ops** (`/`), **Schedule** (`/schedule`), **Classes** (`/classes`), **Members** (`/members`), and **Audit Log** (`/audit-log`).
+>      - `INSTRUCTOR` sees: **My Sessions & Today's Ops** (`/`) and **Schedule** (`/schedule`) — hiding staff-only creation/archive/member-management controls cleanly.
+>
+> 3. **Core Views & Interactive Modals:**
+>    - **Today's Operations Dashboard (`/`):**
+>      - **Smart 7-Day Membership Expiry Banner (Staff only):** Fetches `GET /api/members/expiring-alerts`, lists members expiring within 7 days with one-click **Dismiss** (`PATCH /api/members/{id}/dismiss-expiry-alert`) and **Quick Renew** buttons.
+>      - **Today's Sessions Grid:** Shows today's sessions (with a quick date switcher to view upcoming seeded dates) displaying time, room, discipline badge, instructors, live capacity bar (`bookedCount / capacity`), waitlist count, and a **Roster & Attendance** drawer/modal.
+>    - **Session Roster, Booking & Audit Modal:**
+>      - View `BOOKED` and `WAITLISTED` members (`GET /api/sessions/{id}/bookings`).
+>      - **Book Member (Staff):** Dropdown/search of active members → `POST /api/bookings` (shows immediate confirmation whether `BOOKED` or placed at `WAITLISTED #N`).
+>      - **Cancel Booking (Staff):** `POST /api/bookings/{id}/cancel` with optional note, immediately refreshing the promoted #1 waitlisted member.
+>      - **Mark Attendance (Staff & Assigned Instructor):** One-click **Attended** / **No-Show** buttons (`PATCH /api/bookings/{id}/attendance`) for `BOOKED` rows.
+>      - **Booking History Drawer:** Clicking any booking's history icon calls `GET /api/bookings/{id}/history` and displays the immutable timeline (`oldStatus -> newStatus`, actor, role, note, timestamp).
+>    - **Schedule & Recurring Generator (`/schedule`):**
+>      - Filter bar (`date`, `from`/`to`, `discipline`, `instructorId`, `onlyAvailable`) wired to `GET /api/sessions`.
+>      - Staff modals for **New Single Session** (`POST /api/sessions`) and **Generate Recurring Sessions** (`POST /api/sessions/recurring`) displaying the `createdCount` vs. `skippedDates` report clearly.
+>    - **Class Catalog (`/classes` — Staff):**
+>      - Active/Archived toggle (`?includeArchived=true`), create/edit class modal, and **Archive / Unarchive** toggle (`PATCH /api/classes/{id}/archive`).
+>    - **Members Directory (`/members` — Staff):**
+>      - Search and status filter (`ACTIVE`, `EXPIRING_SOON`, `EXPIRED`), add/edit member modal, and quick renewal modal (`PATCH /api/members/{id}/renew`).
+>    - **Studio Audit Log (`/audit-log` — Staff):**
+>      - Table view of `GET /api/bookings/audit-log` showing recent studio-wide booking state transitions.
+>
+> 4. **Deployment Config & Documentation:**
+>    - Ensure `frontend/` builds cleanly with `npm run build` and includes `vercel.json` SPA rewrite rules (`"source": "/(.*)", "destination": "/index.html"`).
+>    - Update `README.md` with clear local setup instructions for both `backend/` and `frontend/`.
+
+### What you got
+
+- Scaffolded the React + Vite + Tailwind CSS application inside `frontend/` with `AuthContext`, JWT API client with `401` redirect handling, one-click demo credential autofill on `/login`, role-scoped sidebar navigation (`STAFF` vs. `INSTRUCTOR`), the **Today's Ops** dashboard with the 7-day expiry alert banner, session roster/waitlist/attendance/history modals, schedule filter & recurring session generator modals, class catalog archive toggles, members directory, studio audit log, and `vercel.json` SPA rewrites.
+
+### What you corrected (manual engineering additions after initial scaffold)
+
+- **Added a customer-facing responsive Product Landing Page (`/`) & moved workspace to `/dashboard`:** Built a dedicated mobile-first product homepage (`LandingPage`) with interactive preview cards and moved authenticated views under `/dashboard`, `/schedule`, `/classes`, `/instructors`, `/members`, and `/audit-log` so unauthenticated visitors experience a complete product front door before signing in at `/login`.
+
+- **Implemented persistent Light & Dark Theme support (`ThemeContext`):** Wired Tailwind's `darkMode: 'class'` with `localStorage` persistence (`atelier-theme`) and theme toggles across the public landing page header, login screen, and authenticated sidebar footer.
+
+- **Built the Instructors Directory (`/instructors`) & Instructor Onboarding (`POST /api/users/instructors`):** Added a `STAFF`-only directory displaying instructor disciplines, primary/co-taught session breakdowns, schedule quick-filters, and an **Add Instructor** modal backed by a new `ROLE_STAFF` instructor creation endpoint.
+
+- **Fixed timestamp-aware "Upcoming" session filtering:** Replaced date-only (`sessionDate >= today`) checks with full date-and-time comparisons (`sessionDate > today` or session end time `> now`) so classes scheduled earlier on the current day immediately drop out of **Upcoming** and **Next** previews once their scheduled time has passed.

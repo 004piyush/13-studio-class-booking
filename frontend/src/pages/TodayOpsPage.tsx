@@ -1,0 +1,345 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Calendar,
+  Clock,
+  MapPin,
+  RefreshCw,
+  Users,
+} from 'lucide-react';
+import { membersApi, sessionsApi } from '../api/endpoints';
+import { extractErrorMessage } from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import type { MemberResponse, SessionResponse } from '../types/api';
+import {
+  addDaysIso,
+  daysUntilDate,
+  formatShortDate,
+  formatTime,
+  getDisciplineTone,
+  getTodayIsoDate,
+} from '../utils/formatters';
+import { RenewMemberModal } from '../components/RenewMemberModal';
+import { SessionRosterModal } from '../components/SessionRosterModal';
+
+export function TodayOpsPage() {
+  const { user, isStaff } = useAuth();
+  const todayIso = useMemo(() => getTodayIsoDate(), []);
+
+  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  const [sessions, setSessions] = useState<SessionResponse[]>([]);
+  const [expiringAlerts, setExpiringAlerts] = useState<MemberResponse[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(true);
+  const [loadingAlerts, setLoadingAlerts] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [dismissingId, setDismissingId] = useState<number | null>(null);
+
+  const [activeSession, setActiveSession] = useState<SessionResponse | null>(null);
+  const [renewMember, setRenewMember] = useState<MemberResponse | null>(null);
+
+  const quickDates = useMemo(
+    () =>
+      [0, 1, 2, 3, 4, 5, 7].map((offset) => {
+        const iso = addDaysIso(todayIso, offset);
+        const label = offset === 0 ? 'Today' : offset === 1 ? 'Tomorrow' : formatShortDate(iso);
+        return { iso, label };
+      }),
+    [todayIso]
+  );
+
+  const loadSessions = useCallback(async () => {
+    setLoadingSessions(true);
+    setError(null);
+    try {
+      const data = await sessionsApi.list({ date: selectedDate });
+      setSessions(data);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to load sessions.'));
+    } finally {
+      setLoadingSessions(false);
+    }
+  }, [selectedDate]);
+
+  const loadAlerts = useCallback(async () => {
+    if (!isStaff) return;
+    setLoadingAlerts(true);
+    try {
+      const alerts = await membersApi.getExpiringAlerts();
+      setExpiringAlerts(alerts);
+    } catch {
+      // Non-fatal if alerts fail independently
+    } finally {
+      setLoadingAlerts(false);
+    }
+  }, [isStaff]);
+
+  useEffect(() => {
+    loadSessions();
+  }, [loadSessions]);
+
+  useEffect(() => {
+    loadAlerts();
+  }, [loadAlerts]);
+
+  const handleDismissAlert = async (memberId: number) => {
+    setDismissingId(memberId);
+    try {
+      await membersApi.dismissExpiryAlert(memberId);
+      setExpiringAlerts((prev) => prev.filter((m) => m.id !== memberId));
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Unable to dismiss expiry alert.'));
+    } finally {
+      setDismissingId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header + Date Switcher */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-display font-bold text-[#141518] dark:text-[#F0F2F5] tracking-tight">
+            {isStaff ? "Today's Operations" : 'My Assigned Sessions'}
+          </h1>
+          <p className="text-sm text-[#5E626A] dark:text-[#9CA3AF] mt-1">
+            {isStaff
+              ? 'Manage live session rosters, waitlist promotions, attendance, and membership alerts.'
+              : `Signed in as ${user?.name}. Showing sessions where you are primary or co-instructor.`}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Calendar className="w-4 h-4 text-[#5E626A] dark:text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value || todayIso)}
+              className="pl-9 pr-3 py-2 text-sm bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              loadSessions();
+              loadAlerts();
+            }}
+            title="Refresh"
+            className="p-2 bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-[#F0F2F5] hover:bg-[#FAF9F7] dark:hover:bg-[#1E222A] cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Quick Date Switcher Pills */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {quickDates.map((d) => {
+          const active = selectedDate === d.iso;
+          return (
+            <button
+              key={d.iso}
+              type="button"
+              onClick={() => setSelectedDate(d.iso)}
+              className={`shrink-0 px-3 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer tabular-nums ${
+                active
+                  ? 'bg-[#1B3B6F] text-white border-[#1B3B6F] dark:bg-[#3B6FD4] dark:border-[#3B6FD4]'
+                  : 'bg-white dark:bg-[#15181D] text-[#5E626A] dark:text-[#9CA3AF] border-[#E0DDD6] dark:border-[#262B34] hover:text-[#141518] dark:hover:text-[#F0F2F5]'
+              }`}
+            >
+              {d.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Staff Only: Smart 7-Day Membership Expiry Banner */}
+      {isStaff && !loadingAlerts && expiringAlerts.length > 0 && (
+        <section className="bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/80 rounded-lg p-4 sm:p-5">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-amber-950 dark:text-amber-200">
+                  Memberships expiring within 7 days ({expiringAlerts.length})
+                </h2>
+                <span className="text-xs text-amber-800 dark:text-amber-300/90">
+                  Dismissing hides the alert for the current expiry date until renewed.
+                </span>
+              </div>
+
+              <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {expiringAlerts.map((member) => {
+                  const daysLeft = daysUntilDate(member.membershipExpiryDate);
+                  return (
+                    <div
+                      key={member.id}
+                      className="bg-white dark:bg-[#15181D] border border-amber-200 dark:border-amber-800/70 rounded-md px-3.5 py-2.5 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-[#141518] dark:text-[#F0F2F5] truncate">
+                          {member.name}
+                        </div>
+                        <div className="text-xs text-[#5E626A] dark:text-[#9CA3AF] tabular-nums">
+                          Expires {member.membershipExpiryDate} (
+                          {daysLeft === 0 ? 'today' : `in ${daysLeft}d`})
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setRenewMember(member)}
+                          className="px-2.5 py-1 text-xs font-medium text-white bg-[#1B3B6F] hover:bg-[#142D57] dark:bg-[#3B6FD4] dark:hover:bg-[#2E5DB8] rounded cursor-pointer"
+                        >
+                          Quick renew
+                        </button>
+                        <button
+                          type="button"
+                          disabled={dismissingId === member.id}
+                          onClick={() => handleDismissAlert(member.id)}
+                          className="px-2.5 py-1 text-xs font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-200 dark:border-amber-800 rounded cursor-pointer disabled:opacity-50"
+                        >
+                          {dismissingId === member.id ? '...' : 'Dismiss'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {error && (
+        <div className="p-4 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-sm text-rose-800 dark:text-rose-200">
+          {error}
+        </div>
+      )}
+
+      {/* Sessions Grid */}
+      {loadingSessions ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-52 bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-5 animate-pulse"
+            />
+          ))}
+        </div>
+      ) : sessions.length === 0 ? (
+        <div className="bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-10 text-center">
+          <p className="text-sm font-medium text-[#141518] dark:text-[#F0F2F5]">
+            No sessions scheduled for {formatShortDate(selectedDate)}.
+          </p>
+          <p className="text-xs text-[#5E626A] dark:text-[#9CA3AF] mt-1">
+            Use the date switcher above to inspect another day on the studio calendar.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {sessions.map((session) => {
+            const pct =
+              session.capacity > 0
+                ? Math.min(100, Math.round((session.bookedCount / session.capacity) * 100))
+                : 0;
+            const isFull = session.bookedCount >= session.capacity;
+
+            return (
+              <article
+                key={session.id}
+                className="bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-5 flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded border ${getDisciplineTone(
+                        session.discipline
+                      )}`}
+                    >
+                      {session.discipline}
+                    </span>
+                    <span className="text-xs font-medium text-[#5E626A] dark:text-[#9CA3AF] tabular-nums inline-flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5" />
+                      {formatTime(session.startTime)} – {formatTime(session.endTime)}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="text-base font-display font-bold text-[#141518] dark:text-[#F0F2F5] leading-snug">
+                      {session.classTitle}
+                    </h3>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5" />
+                        {session.room}
+                      </span>
+                      <span>
+                        {session.primaryInstructor.name}
+                        {session.coInstructors.length > 0 &&
+                          ` + ${session.coInstructors.map((c) => c.name).join(', ')}`}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live Capacity Bar */}
+                <div className="space-y-3 pt-2 border-t border-[#E0DDD6] dark:border-[#262B34]">
+                  <div>
+                    <div className="flex items-center justify-between text-xs mb-1.5 tabular-nums">
+                      <span className="font-medium text-[#141518] dark:text-[#F0F2F5]">
+                        {session.bookedCount} / {session.capacity} booked
+                      </span>
+                      {session.waitlistedCount > 0 ? (
+                        <span className="font-medium text-amber-800 dark:text-amber-300">
+                          {session.waitlistedCount} waitlisted
+                        </span>
+                      ) : isFull ? (
+                        <span className="font-medium text-rose-700 dark:text-rose-400">Full</span>
+                      ) : (
+                        <span className="text-[#5E626A] dark:text-[#9CA3AF]">
+                          {session.availableSpots} open
+                        </span>
+                      )}
+                    </div>
+                    <div className="w-full h-2 bg-[#ECEAE4] dark:bg-[#232830] rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          isFull
+                            ? 'bg-amber-600 dark:bg-amber-500'
+                            : 'bg-[#1B3B6F] dark:bg-[#4F83E3]'
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveSession(session)}
+                    className="w-full py-2 px-3 inline-flex items-center justify-center gap-2 text-xs font-medium text-[#1B3B6F] dark:text-[#7BA8F5] bg-[#EAEFF8] dark:bg-[#182438] hover:bg-[#dce5f4] dark:hover:bg-[#1F2F49] rounded-md transition-colors cursor-pointer"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    Roster &amp; Attendance
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <SessionRosterModal
+        session={activeSession}
+        onClose={() => setActiveSession(null)}
+        onChanged={loadSessions}
+      />
+
+      <RenewMemberModal
+        member={renewMember}
+        onClose={() => setRenewMember(null)}
+        onRenewed={() => loadAlerts()}
+      />
+    </div>
+  );
+}
