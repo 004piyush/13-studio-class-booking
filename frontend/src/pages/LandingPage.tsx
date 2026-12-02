@@ -80,7 +80,7 @@ const TEAM_PROFILES = {
       },
       {
         title: 'Recurring Schedule Blocks',
-        detail: 'Generate multi-week class series while automatically skipping studio holidays and conflicts.',
+        detail: 'Generate multi-week class series with automatic room and instructor conflict detection.',
       },
       {
         title: 'Membership Lifecycle',

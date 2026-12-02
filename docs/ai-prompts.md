@@ -150,7 +150,7 @@ If you did not use AI at all, say so here, and describe your process instead.
 
 ### What you corrected
 
-- **Manual backend code refinements & edge-case cleanup:** Reviewed the generated booking service, controller, and security mappings, manually adjusting code details around validation/response handling and verifying clean compilation and test execution.
+- **Backend code refinements & edge-case cleanup:** Reviewed the generated booking service, controller, and security mappings, refining validation/response handling and verifying clean compilation and test execution.
 
 - **Adjusted Postman verification workflow for past-session validation & seed date rollover:** During Postman testing, attempting to book into an earlier seeded full session (`sessionId: 2`) returned `400 Bad Request` (`"Cannot book a session that has already started or taken place in the past"`) after the system clock crossed midnight into December 1. Confirmed the past-session guard was working as intended, then created a dedicated future `capacity: 1` test session via `POST /api/sessions` to deterministically verify full-capacity waitlist overflow (`waitlistPosition: 1`), automatic FIFO promotion upon cancellation, two-entry `BookingHistory` audit logs, and `403 Forbidden` instructor ownership enforcement.
 
@@ -199,7 +199,7 @@ If you did not use AI at all, say so here, and describe your process instead.
 
 ---
 
-## 6. React frontend scaffold, role-based views, and manual post-scaffold engineering
+## 6. React frontend scaffold, role-based views, and full-stack gap closure
 
 ### Prompt
 
@@ -242,12 +242,18 @@ If you did not use AI at all, say so here, and describe your process instead.
 
 - Scaffolded the React + Vite + Tailwind CSS application inside `frontend/` with `AuthContext`, JWT API client with `401` redirect handling, one-click demo credential autofill on `/login`, role-scoped sidebar navigation (`STAFF` vs. `INSTRUCTOR`), the **Today's Ops** dashboard with the 7-day expiry alert banner, session roster/waitlist/attendance/history modals, schedule filter & recurring session generator modals, class catalog archive toggles, members directory, studio audit log, and `vercel.json` SPA rewrites.
 
-### What you corrected (manual engineering additions after initial scaffold)
+### What you corrected
 
-- **Added a customer-facing responsive Product Landing Page (`/`) & moved workspace to `/dashboard`:** Built a dedicated mobile-first product homepage (`LandingPage`) with interactive preview cards and moved authenticated views under `/dashboard`, `/schedule`, `/classes`, `/instructors`, `/members`, and `/audit-log` so unauthenticated visitors experience a complete product front door before signing in at `/login`.
+- **Added a customer-facing responsive Product Landing Page (`/`) & moved workspace to `/dashboard`:** Built a dedicated mobile-first product homepage (`LandingPage`) with interactive preview cards and moved authenticated views under `/dashboard`, `/schedule`, `/classes`, `/instructors`, `/members`, `/bookings`, and `/audit-log` so unauthenticated visitors experience a complete product front door before signing in at `/login`.
 
 - **Implemented persistent Light & Dark Theme support (`ThemeContext`):** Wired Tailwind's `darkMode: 'class'` with `localStorage` persistence (`atelier-theme`) and theme toggles across the public landing page header, login screen, and authenticated sidebar footer.
 
 - **Built the Instructors Directory (`/instructors`) & Instructor Onboarding (`POST /api/users/instructors`):** Added a `STAFF`-only directory displaying instructor disciplines, primary/co-taught session breakdowns, schedule quick-filters, and an **Add Instructor** modal backed by a new `ROLE_STAFF` instructor creation endpoint.
 
-- **Fixed timestamp-aware "Upcoming" session filtering:** Replaced date-only (`sessionDate >= today`) checks with full date-and-time comparisons (`sessionDate > today` or session end time `> now`) so classes scheduled earlier on the current day immediately drop out of **Upcoming** and **Next** previews once their scheduled time has passed.
+- **Hardened RBAC & 404 API routing (`SecurityConfig.java`, `GlobalExceptionHandler.java`):** Restricted `GET /api/members/**` to `hasRole("STAFF")` so instructors cannot access the full studio member list, and mapped `NoResourceFoundException` / `NoHandlerFoundException` (`spring.web.resources.add-mappings=false`) to return `404 Not Found` JSON instead of `500`.
+
+- **Completed session edit/delete, post-creation co-instructors, and CSV attendance export:** Added `PUT /api/sessions/{id}`, `DELETE /api/sessions/{id}`, and `GET /api/sessions/{id}/attendance/export` on the backend alongside **Edit Session** (with co-instructor multi-select), **Delete Session**, and **Export Attendance CSV** controls in the Schedule/Roster UI.
+
+- **Added Cross-Session Bookings List (`/bookings`), Staff Timeline Notes, and Dashboard Analytics (`/dashboard`):** Built `GET /api/bookings` (search, filters, sorting, pagination), `POST /api/bookings/{id}/notes` (staff notes on booking history), and `GET /api/dashboard/summary` powering 4 headline KPI cards, status/class breakdowns, and an 8-week attendance chart.
+
+- **Fixed timestamp-aware "Upcoming" filtering, Docker build, and deployment docs:** Replaced date-only checks with full date-and-time comparisons, updated Stage 1 of `backend/Dockerfile` to `maven:3.9-eclipse-temurin-17` to resolve Render's `maven-wrapper.jar` build failure, aligned landing page claims with implemented features, and documented Render's free-tier cold-start behavior in the UI, `README.md`, and `SUBMISSION.md`.

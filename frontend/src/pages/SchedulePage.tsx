@@ -3,8 +3,10 @@ import { useSearchParams } from 'react-router-dom';
 import {
   CalendarPlus,
   Filter,
+  Pencil,
   Repeat,
   RotateCcw,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { classesApi, sessionsApi, usersApi } from '../api/endpoints';
@@ -25,6 +27,8 @@ import {
   getDisciplineTone,
   getTodayIsoDate,
 } from '../utils/formatters';
+import { DeleteSessionModal } from '../components/DeleteSessionModal';
+import { EditSessionModal } from '../components/EditSessionModal';
 import { Modal } from '../components/Modal';
 import { SessionRosterModal } from '../components/SessionRosterModal';
 
@@ -60,6 +64,8 @@ export function SchedulePage() {
   const [onlyAvailable, setOnlyAvailable] = useState(false);
 
   const [activeSession, setActiveSession] = useState<SessionResponse | null>(null);
+  const [editingSession, setEditingSession] = useState<SessionResponse | null>(null);
+  const [deletingSession, setDeletingSession] = useState<SessionResponse | null>(null);
 
   const [singleModalOpen, setSingleModalOpen] = useState(false);
   const [singleClassId, setSingleClassId] = useState('');
@@ -531,14 +537,36 @@ export function SchedulePage() {
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setActiveSession(s)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1B3B6F] dark:text-[#7BA8F5] bg-[#EAEFF8] dark:bg-[#182438] hover:bg-[#dce5f4] dark:hover:bg-[#1F2F49] rounded-md cursor-pointer"
-                        >
-                          <Users className="w-3.5 h-3.5" />
-                          Roster
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setActiveSession(s)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1B3B6F] dark:text-[#7BA8F5] bg-[#EAEFF8] dark:bg-[#182438] hover:bg-[#dce5f4] dark:hover:bg-[#1F2F49] rounded-md cursor-pointer"
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            Roster
+                          </button>
+                          {isStaff && (
+                            <>
+                              <button
+                                type="button"
+                                title="Edit session"
+                                onClick={() => setEditingSession(s)}
+                                className="p-1.5 text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#1B3B6F] dark:hover:text-[#7BA8F5] hover:bg-[#FAF9F7] dark:hover:bg-[#1E222A] border border-[#E0DDD6] dark:border-[#262B34] rounded-md cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                title="Delete session"
+                                onClick={() => setDeletingSession(s)}
+                                className="p-1.5 text-[#5E626A] dark:text-[#9CA3AF] hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-[#E0DDD6] dark:border-[#262B34] rounded-md cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1001,6 +1029,19 @@ export function SchedulePage() {
         session={activeSession}
         onClose={() => setActiveSession(null)}
         onChanged={loadSessions}
+        onSessionUpdated={(updated) => setActiveSession(updated)}
+      />
+
+      <EditSessionModal
+        session={editingSession}
+        onClose={() => setEditingSession(null)}
+        onUpdated={() => loadSessions()}
+      />
+
+      <DeleteSessionModal
+        session={deletingSession}
+        onClose={() => setDeletingSession(null)}
+        onDeleted={() => loadSessions()}
       />
     </div>
   );

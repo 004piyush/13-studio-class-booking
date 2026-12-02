@@ -11,7 +11,7 @@ below, not necessarily the last one; add a **Later reversed:** line to whichever
 
 - **Rejected:** A mutable boolean `alert_dismissed` flag coupled with manual reset logic on membership renewal.
 
-- **Why:** When a membership enters its 7-day expiration window, staff can dismiss the alert banner. If a boolean were used, dismissing sets `alert_dismissed = true`. When the member later renews their membership (extending `membership_expiry_date` by months or years), the boolean would either need to be manually cleared upon renewal. By tracking the specific expiry date that was dismissed (`dismissed_for_expiry_date`), the query condition `WHERE membership_expiry_date <= CURRENT_DATE + 7 AND (dismissed_for_expiry_date IS NULL OR dismissed_for_expiry_date != membership_expiry_date)` naturally suppresses the alert for that specific expiry date, but cleanly and automatically reactivates the alert when the renewed membership approaches its future expiration date.
+- **Why:** When a membership enters its 7-day expiration window, staff can dismiss the alert banner. If a boolean were used, dismissing sets `alert_dismissed = true`. When the member later renews their membership (extending `membership_expiry_date` by months or years), the boolean would need to be manually cleared upon renewal. By tracking the specific expiry date that was dismissed (`dismissed_for_expiry_date`), the query condition `WHERE membership_expiry_date <= CURRENT_DATE + 7 AND (dismissed_for_expiry_date IS NULL OR dismissed_for_expiry_date != membership_expiry_date)` naturally suppresses the alert for that specific expiry date, but cleanly and automatically reactivates the alert when the renewed membership approaches its future expiration date.
 
 ## Decision 2
 
@@ -19,7 +19,7 @@ below, not necessarily the last one; add a **Later reversed:** line to whichever
 
 - **Rejected:** Pessimistic database row locks (`SELECT ... FOR UPDATE`) and storing only the latest mutable `status` column on `Booking`.
 
-- **Why:** Pessimistic locks hold database connections open during concurrent booking bursts and risk deadlocks under Neon's serverless connection pooler. Adding `@Version` to `ClassSession` lets concurrent booking transactions proceed lock-free while detecting last-spot race conditions cleanly at commit time (`OptimisticLockingFailureException`) so a second concurrent request can be safely routed to `WAITLISTED` or retried without overselling capacity. Pairing this with an immutable `BookingHistory` table preserves a complete audit trail (`oldStatus`, `newStatus`, `changedByUser`, `note`, `createdAt`) across every booking, cancellation, waitlist promotion, and attendance check.
+- **Why:** Pessimistic locks hold database connections open during concurrent booking bursts and risk deadlocks under Neon's serverless connection pooler. Adding `@Version` to `ClassSession` lets concurrent booking transactions proceed lock-free while detecting last-spot race conditions cleanly at commit time (`OptimisticLockingFailureException`) so a second concurrent request can be safely routed to `WAITLISTED` or retried without overselling capacity. Pairing this with an immutable `BookingHistory` table preserves a complete audit trail (`oldStatus`, `newStatus`, `changedByUser`, `note`, `createdAt`) across every booking, cancellation, waitlist promotion, attendance check, and staff note.
 
 ## Decision 3
 
@@ -33,35 +33,35 @@ below, not necessarily the last one; add a **Later reversed:** line to whichever
 
 ## Decision 4
 
-- **Chose:** Stateless Bearer JWT authentication (`userId` and `role` claims via JJWT 0.12.x) with `SessionCreationPolicy.STATELESS`, combined with defense-in-depth RBAC (`@EnableMethodSecurity` + HTTP filter rules + service-level ownership checks).
+- **Chose:** Stateless Bearer JWT authentication (`userId` and `role` claims via JJWT 0.12.x) with `SessionCreationPolicy.STATELESS`, combined with defense-in-depth RBAC (`@EnableMethodSecurity` + strict HTTP filter rules + service-level ownership checks).
 
-- **Rejected:** Stateful HTTP sessions (`JSESSIONID`) or relying solely on controller annotations without `@EnableMethodSecurity` and URL-level method rules.
+- **Rejected:** Stateful HTTP sessions (`JSESSIONID`), relying solely on controller annotations without `@EnableMethodSecurity`, or allowing `INSTRUCTOR` accounts read access to the studio-wide `/api/members` directory.
 
-- **Why:** Stateless JWTs cleanly decouple the Spring Boot API from the React SPA across separate cloud origins (Render and Vercel) without server-side session storage, and embedding `userId` and `role` in the signed token avoids an extra `users` lookup on every request. During Session 3 Postman testing, sending `POST /api/classes` with an `INSTRUCTOR` JWT initially succeeded because `@EnableMethodSecurity` was missing from `SecurityConfig`; enabling `@EnableMethodSecurity` alongside explicit `HttpMethod` rules in `SecurityFilterChain` guarantees `403 Forbidden` enforcement while allowing instructors to mark attendance (`ATTENDED` / `NO_SHOW`) on sessions they teach.
+- **Why:** Stateless JWTs cleanly decouple the Spring Boot API from the React SPA across separate cloud origins (Render and Vercel) without server-side session storage, and embedding `userId` and `role` in the signed token avoids an extra `users` lookup on every request. Enabling `@EnableMethodSecurity` alongside explicit `HttpMethod` rules in `SecurityFilterChain` guarantees `403 Forbidden` enforcement while allowing instructors to mark attendance (`ATTENDED` / `NO_SHOW`) and export CSV rosters on sessions they teach. Restricting `GET /api/members/**` strictly to `ROLE_STAFF` ensures instructors can view member names on their own class rosters without exposing the entire studio member directory.
 
 ## Decision 5
 
-- **Chose:** Programmatic, idempotent startup seeding (`DataSeeder` guarded by `userRepository.count() == 0`) using `BCryptPasswordEncoder` and JPA repositories, plus a centralized `@RestControllerAdvice` JSON error envelope.
+- **Chose:** Programmatic, idempotent startup seeding (`DataSeeder` guarded by `userRepository.count() == 0`) using `BCryptPasswordEncoder` and JPA repositories, plus a centralized `@RestControllerAdvice` JSON error envelope that explicitly maps unmapped routes (`NoResourceFoundException` / `NoHandlerFoundException`) to `404 Not Found`.
 
-- **Rejected:** Raw SQL `data.sql` seed scripts and Spring Boot's default Whitelabel/problem-detail error responses.
+- **Rejected:** Raw SQL `data.sql` seed scripts, Spring Boot's default static resource fallback (which caused unknown API routes to fall through to generic `500` errors), and default Whitelabel/problem-detail error responses.
 
-- **Why:** Raw SQL scripts either require hardcoding pre-computed BCrypt hashes or break across restarts when `ddl-auto=update` runs against an existing Neon PostgreSQL database. Guarding `DataSeeder` with `userRepository.count() == 0` guarantees valid BCrypt hashes and relational integrity for edge-case demo data (full sessions, waitlists, archived classes, and expiring memberships) on first boot while remaining a safe no-op on subsequent restarts. Standardizing `{ timestamp, status, error, message }` across `400`, `401`, `403`, and `409` responses gives the React client a single predictable error contract.
+- **Why:** Raw SQL scripts either require hardcoding pre-computed BCrypt hashes or break across restarts when `ddl-auto=update` runs against an existing Neon PostgreSQL database. Guarding `DataSeeder` with `userRepository.count() == 0` guarantees valid BCrypt hashes and relational integrity for edge-case demo data (full sessions, waitlists, archived classes, expired members, and expiring memberships) on first boot while remaining a safe no-op on subsequent restarts. Setting `spring.web.resources.add-mappings=false` and returning `{ timestamp, status, error, message }` with `404 Not Found` for unknown paths gives the React client and API consumers a predictable HTTP error contract.
 
 ## Decision 6
 
-- **Chose:** Soft-archiving `StudioClass` (`archived = true`) with active-only default filtering (`?includeArchived=true` opt-in), and blocking `DELETE /api/sessions/{id}` whenever active `BOOKED` or `ATTENDED` records exist.
+- **Chose:** Soft-archiving `StudioClass` (`archived = true`) with active-only default filtering (`?includeArchived=true` opt-in), and blocking `DELETE /api/sessions/{id}` whenever settled attendance (`ATTENDED` or `NO_SHOW`) exists while allowing deletion of unsettled sessions.
 
-- **Rejected:** Hard-deleting retired `StudioClass` rows or cascading deletions down to past `ClassSession`, `Booking`, and `BookingHistory` records.
+- **Rejected:** Hard-deleting retired `StudioClass` rows or cascading deletions down to settled historical `ClassSession`, `Booking`, and `BookingHistory` records.
 
-- **Why:** Hard-deleting a retired class would either fail foreign-key constraints or erase historical attendance and audit trails required for studio reporting. Soft-archiving hides retired classes from new session scheduling (`400 Bad Request` if staff attempt to schedule an archived class) while keeping past schedules and `BookingHistory` intact, and blocking deletion of sessions with active bookings prevents accidental destruction of member reservations.
+- **Why:** Hard-deleting a retired class would either fail foreign-key constraints or erase historical attendance and audit trails required for studio reporting. Soft-archiving hides retired classes from new session scheduling (`400 Bad Request` if staff attempt to schedule an archived class) while keeping past schedules and `BookingHistory` intact, and blocking deletion of sessions with settled attendance preserves historical audit integrity while letting staff remove mistakenly scheduled upcoming sessions.
 
 ## Decision 7
 
-- **Chose:** Half-open time-interval overlap validation (`existingStart < newEnd && existingEnd > newStart`) across both rooms and instructor sets (`primaryInstructor` ∪ `coInstructors`), plus guarding session `capacity` updates against dropping below current `BOOKED` count.
+- **Chose:** Half-open time-interval overlap validation (`existingStart < newEnd && existingEnd > newStart`) across both rooms and instructor sets (`primaryInstructor` ∪ `coInstructors`), full post-creation replacement of `coInstructors` on `PUT /api/sessions/{id}`, and guarding session `capacity` updates against dropping below current `BOOKED` count.
 
-- **Rejected:** Exact `startTime` equality checks or allowing staff to lower session capacity below already-confirmed bookings.
+- **Rejected:** Exact `startTime` equality checks, locking `coInstructors` after session creation, or allowing staff to lower session capacity below already-confirmed bookings.
 
-- **Why:** Two classes in the same room or taught by the same instructor can collide even when their start times differ (e.g., a 60-minute class at `09:00` overlaps a class starting at `09:30`), while back-to-back classes (`09:00–10:00` and `10:00–11:00`) are valid and must not trigger false conflicts. Similarly, preventing `capacity < bookedCount` on `PUT /api/sessions/{id}` avoids leaving confirmed members in an overbooked state without explicit cancellations.
+- **Why:** Two classes in the same room or taught by the same instructor can collide even when their start times differ (e.g., a 60-minute class at `09:00` overlaps a class starting at `09:30`), while back-to-back classes (`09:00–10:00` and `10:00–11:00`) are valid and must not trigger false conflicts. Supporting post-creation `coInstructors` updates on `PUT /api/sessions/{id}` lets staff adjust staffing coverage as schedules change, and preventing `capacity < bookedCount` avoids leaving confirmed members in an overbooked state without explicit cancellations.
 
 ## Decision 8
 
@@ -73,11 +73,11 @@ below, not necessarily the last one; add a **Later reversed:** line to whichever
 
 ## Decision 9
 
-- **Chose:** Performing cancellation, FIFO waitlist promotion (`ORDER BY waitlistPosition ASC, createdAt ASC`), sequential position re-indexing (`1, 2, ...`), and dual `BookingHistory` inserts within a single atomic transaction.
+- **Chose:** Performing cancellation, FIFO waitlist promotion (`ORDER BY waitlistPosition ASC, createdAt ASC`), sequential position re-indexing (`1, 2, ...`), and dual `BookingHistory` inserts within a single atomic transaction, while recording staff notes (`POST /api/bookings/{id}/notes`) as same-status entries (`oldStatus == newStatus`) in `BookingHistory`.
 
-- **Rejected:** Asynchronous background promotion jobs or leaving gaps in `waitlistPosition` numbers after a promotion.
+- **Rejected:** Asynchronous background promotion jobs, leaving gaps in `waitlistPosition` numbers after a promotion, or adding a separate mutable `staff_notes` column on `Booking`.
 
-- **Why:** Promoting the #1 waitlisted member atomically inside the cancellation transaction eliminates any window where a new incoming booking could jump ahead of the waitlist for the newly freed spot. Re-indexing remaining waitlisted positions immediately keeps queue numbers contiguous (`1, 2, 3`) for the UI, and writing separate `BookingHistory` rows for both the cancelled booking (`BOOKED -> CANCELLED`) and the promoted booking (`WAITLISTED -> BOOKED`) ensures complete accountability for every state change.
+- **Why:** Promoting the #1 waitlisted member atomically inside the cancellation transaction eliminates any window where a new incoming booking could jump ahead of the waitlist for the newly freed spot. Re-indexing remaining waitlisted positions immediately keeps queue numbers contiguous (`1, 2, 3`) for the UI, writing separate `BookingHistory` rows for both the cancelled and promoted bookings ensures complete accountability, and storing staff notes as same-status `BookingHistory` records preserves an immutable, chronological, actor-attributed timeline without adding another table or overwriting prior notes.
 
 ## Decision 10
 
@@ -102,3 +102,19 @@ below, not necessarily the last one; add a **Later reversed:** line to whichever
 - **Rejected:** Date-only comparisons (`sessionDate >= today`).
 
 - **Why:** Date-only filtering kept morning classes (such as a `10:00 AM` session) labeled as `Upcoming` and `Next` on the Instructors Directory throughout the afternoon and evening after the class had already finished. Comparing the session's computed end time against current wall-clock time ensures completed same-day sessions roll off the upcoming queue automatically while preserving later-today and future-date assignments.
+
+## Decision 13
+
+- **Chose:** Using Spring Data `JpaSpecificationExecutor` with server-side `Pageable` for the cross-session `GET /api/bookings` directory, and building the dashboard's 8-week attendance trend chart and breakdown bars with zero-dependency responsive CSS/SVG components.
+
+- **Rejected:** Loading all bookings into browser memory for client-side filtering or bundling heavy charting libraries (such as Chart.js or Recharts) into the Vite build.
+
+- **Why:** Composing dynamic `Specification<Booking>` predicates (`search`, `status`, `classId`) with database-level pagination keeps `/api/bookings` fast and scalable as studio booking volume grows, while lightweight Tailwind/SVG visual components keep the Vercel bundle compact and fast to render without extra dependency overhead.
+
+## Decision 14
+
+- **Chose:** Multi-stage Docker builds (`maven:3.9-eclipse-temurin-17` builder stage into `eclipse-temurin:17-jre-alpine` runtime stage) on Render's free tier, paired with explicit cold-start notices in the UI and documentation.
+
+- **Rejected:** Running `./mvnw` inside a single-stage Alpine image (which failed on Render due to a missing `maven-wrapper.jar` manifest) or hiding Render's free-tier spin-down latency from evaluators.
+
+- **Why:** Using an official Maven builder image caches dependencies cleanly (`mvn dependency:go-offline`) and produces a small JRE runtime image with predictable startup memory on Render's 512 MB free tier. Because free-tier instances sleep after 15 minutes of inactivity, surfacing a clear cold-start notice (~30–50s initial wake-up) on `/login`, `README.md`, and `SUBMISSION.md` prevents evaluators from mistaking container spin-up for a broken deployment.

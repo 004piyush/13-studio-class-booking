@@ -154,6 +154,16 @@ export interface CreateSessionPayload {
   coInstructorIds?: number[];
 }
 
+export interface UpdateSessionPayload {
+  sessionDate: string;
+  startTime: string;
+  durationMinutes: number;
+  capacity: number;
+  room: string;
+  primaryInstructorId: number;
+  coInstructorIds: number[];
+}
+
 export interface RecurringSessionPayload {
   classId: number;
   startDate: string;
@@ -227,4 +237,74 @@ export interface BookingHistoryResponse {
   changedByRole: string;
   note: string | null;
   createdAt: string;
+}
+
+export interface BookingPageItemDto {
+  bookingId: number;
+  memberId: number;
+  memberName: string;
+  memberEmail: string;
+  sessionId: number;
+  classTitle: string;
+  sessionDate: string;
+  startTime: string;
+  status: BookingStatus;
+  waitlistPosition: number | null;
+  createdAt: string;
+}
+
+export interface SpringPage<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+  first: boolean;
+  last: boolean;
+  empty: boolean;
+}
+
+export interface BookingListParams {
+  search?: string;
+  status?: BookingStatus | '';
+  classId?: number;
+  page?: number;
+  size?: number;
+  sort?: string;
+}
+
+export interface DashboardHeadlineMetrics {
+  activeMembersCount: number;
+  sessionsThisWeekCount: number;
+  overallAttendanceRate: number;
+  activeWaitlistedCount: number;
+}
+
+export interface StatusCountItem {
+  status: BookingStatus;
+  count: number;
+}
+
+export interface ClassPerformanceItem {
+  classId: number;
+  classTitle: string;
+  totalBookings: number;
+  attendedCount: number;
+  noShowCount: number;
+  attendanceRate: number;
+}
+
+export interface WeeklyAttendanceItem {
+  weekLabel: string;
+  weekStart: string;
+  attendedCount: number;
+  noShowCount: number;
+  attendanceRate: number;
+}
+
+export interface DashboardSummaryResponse {
+  headline: DashboardHeadlineMetrics;
+  byStatus: StatusCountItem[];
+  byClass: ClassPerformanceItem[];
+  weeklyAttendance: WeeklyAttendanceItem[];
 }

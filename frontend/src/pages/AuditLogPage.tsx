@@ -133,17 +133,24 @@ export function AuditLogPage() {
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
-                        {entry.oldStatus ? (
-                          <>
-                            <BookingStatusBadge status={entry.oldStatus} />
-                            <ArrowRight className="w-3.5 h-3.5 text-[#5E626A] dark:text-[#9CA3AF]" />
-                            <BookingStatusBadge status={entry.newStatus} />
-                          </>
-                        ) : (
+                        {!entry.oldStatus ? (
                           <>
                             <span className="text-xs text-[#5E626A] dark:text-[#9CA3AF]">
                               Created
                             </span>
+                            <ArrowRight className="w-3.5 h-3.5 text-[#5E626A] dark:text-[#9CA3AF]" />
+                            <BookingStatusBadge status={entry.newStatus} />
+                          </>
+                        ) : entry.oldStatus === entry.newStatus ? (
+                          <>
+                            <span className="text-xs font-medium text-[#1B3B6F] dark:text-[#7BA8F5]">
+                              Note
+                            </span>
+                            <BookingStatusBadge status={entry.newStatus} />
+                          </>
+                        ) : (
+                          <>
+                            <BookingStatusBadge status={entry.oldStatus} />
                             <ArrowRight className="w-3.5 h-3.5 text-[#5E626A] dark:text-[#9CA3AF]" />
                             <BookingStatusBadge status={entry.newStatus} />
                           </>

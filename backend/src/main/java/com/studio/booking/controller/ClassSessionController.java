@@ -11,7 +11,10 @@ import com.studio.booking.service.BookingService;
 import com.studio.booking.service.ClassSessionService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -70,6 +73,21 @@ public class ClassSessionController {
         return ResponseEntity.ok(bookings);
     }
 
+    @GetMapping("/{id}/attendance/export")
+    @PreAuthorize("hasAnyRole('STAFF', 'INSTRUCTOR')")
+    public ResponseEntity<byte[]> exportSessionAttendanceCsv(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        byte[] csvBytes = classSessionService.exportAttendanceCsv(id, currentUser);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType("text/csv; charset=UTF-8"));
+        headers.setContentDisposition(
+                ContentDisposition.attachment().filename("session-" + id + "-attendance.csv").build()
+        );
+        return new ResponseEntity<>(csvBytes, headers, HttpStatus.OK);
+    }
+
     @PostMapping
     @PreAuthorize("hasRole('STAFF')")
     public ResponseEntity<SessionResponse> createSession(
@@ -100,8 +118,11 @@ public class ClassSessionController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('STAFF')")
-    public ResponseEntity<Void> deleteSession(@PathVariable Long id) {
-        classSessionService.deleteSession(id);
+    public ResponseEntity<Void> deleteSession(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        classSessionService.deleteSession(id, currentUser);
         return ResponseEntity.noContent().build();
     }
 }

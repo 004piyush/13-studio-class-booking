@@ -232,6 +232,33 @@ public class BookingIntegrationTest {
     }
 
     @Test
+    @DisplayName("Seeded expired members (Frank Castle & Grace Hopper) have past expiry dates and are rejected on booking")
+    void testSeededExpiredMembersRejectedOnBooking() {
+        Member frank = memberRepository.findByEmail("frank.castle@example.com")
+                .orElseThrow(() -> new AssertionError("Expected DataSeeder to seed Frank Castle"));
+        Member grace = memberRepository.findByEmail("grace.hopper@example.com")
+                .orElseThrow(() -> new AssertionError("Expected DataSeeder to seed Grace Hopper"));
+
+        LocalDate today = LocalDate.now();
+        assertTrue(frank.getMembershipExpiryDate().isBefore(today), "Frank Castle should have a past expiryDate");
+        assertTrue(grace.getMembershipExpiryDate().isBefore(today), "Grace Hopper should have a past expiryDate");
+
+        ClassSession session = createTestSession(5, today.plusDays(3), LocalTime.of(10, 0));
+
+        for (Member expiredSeed : List.of(frank, grace)) {
+            ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
+                    bookingService.createBooking(
+                            new CreateBookingRequest(session.getId(), expiredSeed.getId(), "Attempt booking for expired seed"),
+                            staffDetails
+                    )
+            );
+            assertEquals(400, ex.getStatusCode().value());
+            assertNotNull(ex.getReason());
+            assertTrue(ex.getReason().toLowerCase().contains("expired"));
+        }
+    }
+
+    @Test
     @DisplayName("Concurrency safety: concurrent requests for the final seat never exceed session capacity")
     void testConcurrentBookingRequestsNeverExceedCapacity() throws InterruptedException {
         int capacity = 1;

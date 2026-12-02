@@ -7,10 +7,10 @@ import {
   RefreshCw,
   Users,
 } from 'lucide-react';
-import { membersApi, sessionsApi } from '../api/endpoints';
+import { dashboardApi, membersApi, sessionsApi } from '../api/endpoints';
 import { extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import type { MemberResponse, SessionResponse } from '../types/api';
+import type { DashboardSummaryResponse, MemberResponse, SessionResponse } from '../types/api';
 import {
   addDaysIso,
   daysUntilDate,
@@ -19,6 +19,7 @@ import {
   getDisciplineTone,
   getTodayIsoDate,
 } from '../utils/formatters';
+import { DashboardAnalytics } from '../components/DashboardAnalytics';
 import { RenewMemberModal } from '../components/RenewMemberModal';
 import { SessionRosterModal } from '../components/SessionRosterModal';
 
@@ -29,8 +30,10 @@ export function TodayOpsPage() {
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
   const [sessions, setSessions] = useState<SessionResponse[]>([]);
   const [expiringAlerts, setExpiringAlerts] = useState<MemberResponse[]>([]);
+  const [dashboardSummary, setDashboardSummary] = useState<DashboardSummaryResponse | null>(null);
   const [loadingSessions, setLoadingSessions] = useState(true);
   const [loadingAlerts, setLoadingAlerts] = useState(false);
+  const [loadingSummary, setLoadingSummary] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dismissingId, setDismissingId] = useState<number | null>(null);
 
@@ -73,13 +76,27 @@ export function TodayOpsPage() {
     }
   }, [isStaff]);
 
+  const loadSummary = useCallback(async () => {
+    if (!isStaff) return;
+    setLoadingSummary(true);
+    try {
+      const summary = await dashboardApi.getSummary();
+      setDashboardSummary(summary);
+    } catch {
+      // Non-fatal if analytics fail independently
+    } finally {
+      setLoadingSummary(false);
+    }
+  }, [isStaff]);
+
   useEffect(() => {
     loadSessions();
   }, [loadSessions]);
 
   useEffect(() => {
     loadAlerts();
-  }, [loadAlerts]);
+    loadSummary();
+  }, [loadAlerts, loadSummary]);
 
   const handleDismissAlert = async (memberId: number) => {
     setDismissingId(memberId);
@@ -94,43 +111,73 @@ export function TodayOpsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header + Date Switcher */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-display font-bold text-[#141518] dark:text-[#F0F2F5] tracking-tight">
-            {isStaff ? "Today's Operations" : 'My Assigned Sessions'}
-          </h1>
-          <p className="text-sm text-[#5E626A] dark:text-[#9CA3AF] mt-1">
-            {isStaff
-              ? 'Manage live session rosters, waitlist promotions, attendance, and membership alerts.'
-              : `Signed in as ${user?.name}. Showing sessions where you are primary or co-instructor.`}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <Calendar className="w-4 h-4 text-[#5E626A] dark:text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value || todayIso)}
-              className="pl-9 pr-3 py-2 text-sm bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]"
-            />
+    <div className="space-y-8">
+      {/* Staff Operations & Analytics Overview */}
+      {isStaff && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-display font-bold text-[#141518] dark:text-[#F0F2F5] tracking-tight">
+                Studio Operations &amp; Analytics
+              </h1>
+              <p className="text-sm text-[#5E626A] dark:text-[#9CA3AF] mt-1">
+                Live membership health, class attendance rates, and 8-week studio trends.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                loadSummary();
+                loadAlerts();
+                loadSessions();
+              }}
+              title="Refresh dashboard"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-[#F0F2F5] hover:bg-[#FAF9F7] dark:hover:bg-[#1E222A] cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Refresh
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              loadSessions();
-              loadAlerts();
-            }}
-            title="Refresh"
-            className="p-2 bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-[#F0F2F5] hover:bg-[#FAF9F7] dark:hover:bg-[#1E222A] cursor-pointer"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
+          <DashboardAnalytics summary={dashboardSummary} loading={loadingSummary} />
         </div>
-      </div>
+      )}
+
+      {/* Today's Operations Section */}
+      <div className="space-y-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-display font-bold text-[#141518] dark:text-[#F0F2F5] tracking-tight">
+              {isStaff ? "Today's Operations" : 'My Assigned Sessions'}
+            </h2>
+            <p className="text-sm text-[#5E626A] dark:text-[#9CA3AF] mt-1">
+              {isStaff
+                ? 'Manage live session rosters, waitlist promotions, attendance, and membership alerts.'
+                : `Signed in as ${user?.name}. Showing sessions where you are primary or co-instructor.`}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Calendar className="w-4 h-4 text-[#5E626A] dark:text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value || todayIso)}
+                className="pl-9 pr-3 py-2 text-sm bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]"
+              />
+            </div>
+            {!isStaff && (
+              <button
+                type="button"
+                onClick={loadSessions}
+                title="Refresh"
+                className="p-2 bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-[#F0F2F5] hover:bg-[#FAF9F7] dark:hover:bg-[#1E222A] cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
 
       {/* Quick Date Switcher Pills */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -329,16 +376,25 @@ export function TodayOpsPage() {
         </div>
       )}
 
+      </div>
+
       <SessionRosterModal
         session={activeSession}
         onClose={() => setActiveSession(null)}
-        onChanged={loadSessions}
+        onChanged={() => {
+          loadSessions();
+          loadSummary();
+        }}
+        onSessionUpdated={(updated) => setActiveSession(updated)}
       />
 
       <RenewMemberModal
         member={renewMember}
         onClose={() => setRenewMember(null)}
-        onRenewed={() => loadAlerts()}
+        onRenewed={() => {
+          loadAlerts();
+          loadSummary();
+        }}
       />
     </div>
   );

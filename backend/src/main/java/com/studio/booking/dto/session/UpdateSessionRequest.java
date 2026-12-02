@@ -1,5 +1,6 @@
 package com.studio.booking.dto.session;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -10,6 +11,7 @@ import java.util.Set;
 
 public record UpdateSessionRequest(
         @NotNull(message = "Session date is required")
+        @JsonAlias("date")
         LocalDate sessionDate,
 
         @NotNull(message = "Start time is required")

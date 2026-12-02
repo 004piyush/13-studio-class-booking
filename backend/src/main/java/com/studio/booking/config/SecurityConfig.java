@@ -68,16 +68,19 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/sessions/*/bookings/*/attendance").hasAnyRole("STAFF", "INSTRUCTOR")
                         .requestMatchers(HttpMethod.PATCH, "/api/bookings/*/attendance").hasAnyRole("STAFF", "INSTRUCTOR")
 
-                        // Studio-wide booking audit log: STAFF only
+                        // Studio-wide bookings list, audit log & dashboard analytics: STAFF only
+                        .requestMatchers(HttpMethod.GET, "/api/bookings").hasRole("STAFF")
                         .requestMatchers(HttpMethod.GET, "/api/bookings/audit-log").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.GET, "/api/dashboard/**").hasRole("STAFF")
 
                         // Expiring membership alert banner: STAFF only
                         .requestMatchers(HttpMethod.GET, "/api/members/expiring-alerts").hasRole("STAFF")
 
-                        // Read access to schedules, classes, sessions, members, and bookings: STAFF and INSTRUCTOR
+                        // Read access to schedules, classes, sessions, and bookings: STAFF and INSTRUCTOR
+                        // Full member directory is restricted to STAFF only (instructors view rosters via session/booking endpoints)
                         .requestMatchers(HttpMethod.GET, "/api/classes/**").hasAnyRole("STAFF", "INSTRUCTOR")
                         .requestMatchers(HttpMethod.GET, "/api/sessions/**").hasAnyRole("STAFF", "INSTRUCTOR")
-                        .requestMatchers(HttpMethod.GET, "/api/members/**").hasAnyRole("STAFF", "INSTRUCTOR")
+                        .requestMatchers(HttpMethod.GET, "/api/members/**").hasRole("STAFF")
                         .requestMatchers(HttpMethod.GET, "/api/bookings/**").hasAnyRole("STAFF", "INSTRUCTOR")
                         .requestMatchers(HttpMethod.GET, "/api/users/**").hasAnyRole("STAFF", "INSTRUCTOR")
 

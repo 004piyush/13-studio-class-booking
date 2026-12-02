@@ -187,11 +187,11 @@ public class MemberAndRecurringSessionIntegrationTest {
                 today.minusDays(3)
         ));
 
-        // Search by phone and filter by ACTIVE
+        // Search by phone and filter by ACTIVE (STAFF only)
         mockMvc.perform(get("/api/members")
                         .param("search", "555-7788")
                         .param("status", MembershipStatus.ACTIVE.name())
-                        .header("Authorization", "Bearer " + instructorToken))
+                        .header("Authorization", "Bearer " + staffToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].id").value(active.getId()))
@@ -248,7 +248,15 @@ public class MemberAndRecurringSessionIntegrationTest {
                 .andExpect(jsonPath("$.name").value("Zoe Updated-" + uniqueSuffix))
                 .andExpect(jsonPath("$.phone").value("555-1234"));
 
-        // RBAC: INSTRUCTOR cannot access staff-only member endpoints
+        // RBAC: INSTRUCTOR cannot access staff-only member endpoints (including GET /api/members/**)
+        mockMvc.perform(get("/api/members")
+                        .header("Authorization", "Bearer " + instructorToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/members/{id}", active.getId())
+                        .header("Authorization", "Bearer " + instructorToken))
+                .andExpect(status().isForbidden());
+
         mockMvc.perform(get("/api/members/expiring-alerts")
                         .header("Authorization", "Bearer " + instructorToken))
                 .andExpect(status().isForbidden());
@@ -262,6 +270,19 @@ public class MemberAndRecurringSessionIntegrationTest {
         mockMvc.perform(patch("/api/members/{id}/dismiss-expiry-alert", active.getId())
                         .header("Authorization", "Bearer " + instructorToken))
                 .andExpect(status().isForbidden());
+
+        // RBAC: INSTRUCTOR can still access sessions and session bookings for their assigned sessions
+        mockMvc.perform(get("/api/sessions")
+                        .header("Authorization", "Bearer " + instructorToken))
+                .andExpect(status().isOk());
+
+        // Unknown API route returns 404 Not Found using ErrorResponse instead of 500
+        mockMvc.perform(get("/api/does-not-exist/unknown-route")
+                        .header("Authorization", "Bearer " + staffToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Requested API endpoint was not found"));
     }
 
     @Test

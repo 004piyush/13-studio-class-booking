@@ -22,6 +22,8 @@ public interface MemberRepository extends JpaRepository<Member, Long>, JpaSpecif
 
     boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
 
+    long countByMembershipExpiryDateGreaterThanEqual(LocalDate date);
+
     /**
      * Fetches members whose membership expires within the 7-day warning window [today, threshold]
      * and whose alert has not been dismissed for their current membership expiry date.

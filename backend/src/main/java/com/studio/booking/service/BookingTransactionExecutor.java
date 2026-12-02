@@ -61,6 +61,10 @@ public class BookingTransactionExecutor {
         ClassSession session = classSessionRepository.findById(request.sessionId())
                 .orElseThrow(() -> new EntityNotFoundException("Session not found with id: " + request.sessionId()));
 
+        if (session.isDeleted()) {
+            throw new EntityNotFoundException("Session not found with id: " + request.sessionId());
+        }
+
         LocalDateTime sessionStart = LocalDateTime.of(session.getSessionDate(), session.getStartTime());
         if (sessionStart.isBefore(LocalDateTime.now())) {
             throw new ResponseStatusException(

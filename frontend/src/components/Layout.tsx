@@ -5,6 +5,7 @@ import {
   BookOpen,
   CalendarDays,
   ClipboardList,
+  ListChecks,
   LogOut,
   Menu,
   UserCheck,
@@ -31,6 +32,7 @@ export function Layout() {
     ? [
         { to: '/dashboard', label: "Today's Ops", icon: Activity, end: true },
         { to: '/schedule', label: 'Schedule', icon: CalendarDays },
+        { to: '/bookings', label: 'All Bookings', icon: ListChecks },
         { to: '/classes', label: 'Classes', icon: BookOpen },
         { to: '/instructors', label: 'Instructors', icon: UserCheck },
         { to: '/members', label: 'Members', icon: Users },

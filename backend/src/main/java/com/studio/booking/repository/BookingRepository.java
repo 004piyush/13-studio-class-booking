@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -67,6 +68,25 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
            "GROUP BY b.classSession.id, b.status")
     List<Object[]> countBookingsBySessionIdsAndStatuses(
             @Param("sessionIds") Collection<Long> sessionIds,
+            @Param("statuses") Collection<BookingStatus> statuses
+    );
+
+    @Query("SELECT b.status, COUNT(b) FROM Booking b GROUP BY b.status")
+    List<Object[]> countBookingsByStatus();
+
+    @Query("SELECT sc.id, sc.title, b.status, COUNT(b) " +
+           "FROM Booking b JOIN b.classSession cs JOIN cs.studioClass sc " +
+           "GROUP BY sc.id, sc.title, b.status")
+    List<Object[]> countBookingsGroupedByClassAndStatus();
+
+    @Query("SELECT cs.sessionDate, b.status, COUNT(b) " +
+           "FROM Booking b JOIN b.classSession cs " +
+           "WHERE cs.sessionDate BETWEEN :startDate AND :endDate " +
+           "AND b.status IN :statuses " +
+           "GROUP BY cs.sessionDate, b.status")
+    List<Object[]> countSettledBookingsBySessionDateBetween(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
             @Param("statuses") Collection<BookingStatus> statuses
     );
 }

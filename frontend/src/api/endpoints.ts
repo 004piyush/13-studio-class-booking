@@ -1,10 +1,13 @@
 import { apiClient } from './client';
 import type {
   BookingHistoryResponse,
+  BookingListParams,
+  BookingPageItemDto,
   BookingResponse,
   CreateBookingPayload,
   CreateInstructorPayload,
   CreateSessionPayload,
+  DashboardSummaryResponse,
   InstructorSummaryDto,
   LoginRequest,
   LoginResponse,
@@ -16,8 +19,10 @@ import type {
   RenewMembershipPayload,
   SessionFilterParams,
   SessionResponse,
+  SpringPage,
   StudioClassPayload,
   StudioClassResponse,
+  UpdateSessionPayload,
   UserDto,
 } from '../types/api';
 
@@ -94,6 +99,19 @@ export const sessionsApi = {
     const { data } = await apiClient.post<SessionResponse>('/api/sessions', payload);
     return data;
   },
+  update: async (id: number, payload: UpdateSessionPayload): Promise<SessionResponse> => {
+    const { data } = await apiClient.put<SessionResponse>(`/api/sessions/${id}`, payload);
+    return data;
+  },
+  delete: async (id: number): Promise<void> => {
+    await apiClient.delete(`/api/sessions/${id}`);
+  },
+  exportAttendanceCsv: async (id: number): Promise<Blob> => {
+    const { data } = await apiClient.get<Blob>(`/api/sessions/${id}/attendance/export`, {
+      responseType: 'blob',
+    });
+    return data;
+  },
   createRecurring: async (payload: RecurringSessionPayload): Promise<RecurringSessionResult> => {
     const { data } = await apiClient.post<RecurringSessionResult>('/api/sessions/recurring', payload);
     return data;
@@ -131,6 +149,19 @@ export const membersApi = {
 };
 
 export const bookingsApi = {
+  list: async (params: BookingListParams = {}): Promise<SpringPage<BookingPageItemDto>> => {
+    const cleanParams: Record<string, string | number> = {};
+    if (params.search && params.search.trim()) cleanParams.search = params.search.trim();
+    if (params.status) cleanParams.status = params.status;
+    if (params.classId) cleanParams.classId = params.classId;
+    if (params.page !== undefined) cleanParams.page = params.page;
+    if (params.size !== undefined) cleanParams.size = params.size;
+    if (params.sort) cleanParams.sort = params.sort;
+    const { data } = await apiClient.get<SpringPage<BookingPageItemDto>>('/api/bookings', {
+      params: cleanParams,
+    });
+    return data;
+  },
   create: async (payload: CreateBookingPayload): Promise<BookingResponse> => {
     const { data } = await apiClient.post<BookingResponse>('/api/bookings', payload);
     return data;
@@ -154,8 +185,19 @@ export const bookingsApi = {
     const { data } = await apiClient.get<BookingHistoryResponse[]>(`/api/bookings/${id}/history`);
     return data;
   },
+  addNote: async (id: number, note: string): Promise<BookingHistoryResponse> => {
+    const { data } = await apiClient.post<BookingHistoryResponse>(`/api/bookings/${id}/notes`, { note });
+    return data;
+  },
   getAuditLog: async (): Promise<BookingHistoryResponse[]> => {
     const { data } = await apiClient.get<BookingHistoryResponse[]>('/api/bookings/audit-log');
+    return data;
+  },
+};
+
+export const dashboardApi = {
+  getSummary: async (): Promise<DashboardSummaryResponse> => {
+    const { data } = await apiClient.get<DashboardSummaryResponse>('/api/dashboard/summary');
     return data;
   },
 };

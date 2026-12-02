@@ -7,6 +7,7 @@ import com.studio.booking.dto.session.RosterEntryDto;
 import com.studio.booking.dto.session.SessionResponse;
 import com.studio.booking.dto.session.UpdateSessionRequest;
 import com.studio.booking.entity.*;
+import com.studio.booking.repository.BookingHistoryRepository;
 import com.studio.booking.repository.BookingRepository;
 import com.studio.booking.repository.ClassSessionRepository;
 import com.studio.booking.repository.ClassSessionSpecifications;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -39,17 +41,20 @@ public class ClassSessionService {
     private final StudioClassRepository studioClassRepository;
     private final UserRepository userRepository;
     private final BookingRepository bookingRepository;
+    private final BookingHistoryRepository bookingHistoryRepository;
 
     public ClassSessionService(
             ClassSessionRepository classSessionRepository,
             StudioClassRepository studioClassRepository,
             UserRepository userRepository,
-            BookingRepository bookingRepository
+            BookingRepository bookingRepository,
+            BookingHistoryRepository bookingHistoryRepository
     ) {
         this.classSessionRepository = classSessionRepository;
         this.studioClassRepository = studioClassRepository;
         this.userRepository = userRepository;
         this.bookingRepository = bookingRepository;
+        this.bookingHistoryRepository = bookingHistoryRepository;
     }
 
     public List<SessionResponse> getSessions(
@@ -102,17 +107,8 @@ public class ClassSessionService {
     }
 
     public SessionResponse getSessionById(Long id, CustomUserDetails currentUser) {
-        ClassSession session = classSessionRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("Session not found with id: " + id));
-
-        // Non-Negotiable RBAC: Instructors can only view details of sessions they teach
-        if (currentUser != null && currentUser.getRole() == Role.INSTRUCTOR) {
-            boolean isAssigned = session.getPrimaryInstructor().getId().equals(currentUser.getId()) ||
-                    session.getCoInstructors().stream().anyMatch(ci -> ci.getId().equals(currentUser.getId()));
-            if (!isAssigned) {
-                throw new AccessDeniedException("Instructors can only view sessions where they are assigned as primary or co-instructor");
-            }
-        }
+        ClassSession session = findActiveSessionOrThrow(id);
+        assertSessionAccessible(session, currentUser, "view");
 
         List<Booking> bookings = bookingRepository.findByClassSessionIdOrderByCreatedAtAsc(id);
         List<RosterEntryDto> bookedRoster = bookings.stream()
@@ -126,6 +122,34 @@ public class ClassSessionService {
                 .toList();
 
         return SessionResponse.of(session, bookedRoster.size(), waitlistedRoster.size(), bookedRoster, waitlistedRoster);
+    }
+
+    public byte[] exportAttendanceCsv(Long id, CustomUserDetails currentUser) {
+        ClassSession session = findActiveSessionOrThrow(id);
+        assertSessionAccessible(session, currentUser, "export attendance for");
+
+        List<Booking> bookings = bookingRepository.findBookingsForSessionOrdered(id);
+        StringBuilder csv = new StringBuilder();
+        csv.append("Booking ID,Class Title,Session Date,Start Time,Member Name,Member Email,Status,Waitlist Position,Updated At\n");
+
+        String classTitle = session.getStudioClass().getTitle();
+        String sessionDate = session.getSessionDate() != null ? session.getSessionDate().toString() : "";
+        String startTime = session.getStartTime() != null ? session.getStartTime().toString() : "";
+
+        for (Booking booking : bookings) {
+            csv.append(escapeCsv(booking.getId() != null ? booking.getId().toString() : "")).append(',')
+               .append(escapeCsv(classTitle)).append(',')
+               .append(escapeCsv(sessionDate)).append(',')
+               .append(escapeCsv(startTime)).append(',')
+               .append(escapeCsv(booking.getMember().getName())).append(',')
+               .append(escapeCsv(booking.getMember().getEmail())).append(',')
+               .append(escapeCsv(booking.getStatus().name())).append(',')
+               .append(escapeCsv(booking.getWaitlistPosition() != null ? booking.getWaitlistPosition().toString() : "")).append(',')
+               .append(escapeCsv(booking.getUpdatedAt() != null ? booking.getUpdatedAt().toString() : ""))
+               .append('\n');
+        }
+
+        return csv.toString().getBytes(StandardCharsets.UTF_8);
     }
 
     @Transactional
@@ -229,7 +253,7 @@ public class ClassSessionService {
 
         // Prefetch existing sessions across the full date window in one query to avoid N+1 conflict checks
         Map<LocalDate, List<ClassSession>> existingByDate = classSessionRepository
-                .findBySessionDateBetweenOrderBySessionDateAscStartTimeAsc(request.startDate(), request.endDate())
+                .findBySessionDateBetweenAndDeletedFalseOrderBySessionDateAscStartTimeAsc(request.startDate(), request.endDate())
                 .stream()
                 .collect(Collectors.groupingBy(ClassSession::getSessionDate));
 
@@ -288,8 +312,7 @@ public class ClassSessionService {
 
     @Transactional
     public SessionResponse updateSession(Long id, UpdateSessionRequest request) {
-        ClassSession session = classSessionRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("Session not found with id: " + id));
+        ClassSession session = findActiveSessionOrThrow(id);
 
         if (request.durationMinutes() <= 0 || request.capacity() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duration and capacity must be greater than 0");
@@ -324,7 +347,9 @@ public class ClassSessionService {
         session.setCapacity(request.capacity());
         session.setRoom(request.room().trim());
         session.setPrimaryInstructor(primaryInstructor);
-        session.setCoInstructors(coInstructors);
+        // Replace the managed PersistentSet cleanly so co-instructors can be added or removed post-creation
+        session.getCoInstructors().clear();
+        session.getCoInstructors().addAll(coInstructors);
 
         ClassSession updated = classSessionRepository.save(session);
 
@@ -343,34 +368,76 @@ public class ClassSessionService {
     }
 
     @Transactional
-    public void deleteSession(Long id) {
-        ClassSession session = classSessionRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("Session not found with id: " + id));
+    public void deleteSession(Long id, CustomUserDetails currentUser) {
+        ClassSession session = findActiveSessionOrThrow(id);
 
-        // Invariant: Block deletion if active BOOKED or ATTENDED reservations exist
-        long bookedCount = bookingRepository.countByClassSessionIdAndStatus(id, BookingStatus.BOOKED);
+        // Invariant: Block deletion if any booking already has settled attendance (ATTENDED or NO_SHOW)
         long attendedCount = bookingRepository.countByClassSessionIdAndStatus(id, BookingStatus.ATTENDED);
-        if (bookedCount > 0 || attendedCount > 0) {
+        long noShowCount = bookingRepository.countByClassSessionIdAndStatus(id, BookingStatus.NO_SHOW);
+        if (attendedCount > 0 || noShowCount > 0) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    String.format("Cannot delete session: active BOOKED or ATTENDED reservations exist (%d reservations found). Audit integrity must be preserved.",
-                            bookedCount + attendedCount)
+                    HttpStatus.BAD_REQUEST,
+                    String.format("Cannot delete session: %d booking(s) already have settled attendance (ATTENDED or NO_SHOW).",
+                            attendedCount + noShowCount)
             );
         }
 
-        List<Booking> remainingBookings = bookingRepository.findByClassSessionId(id);
-        if (!remainingBookings.isEmpty()) {
-            try {
-                bookingRepository.deleteAll(remainingBookings);
-            } catch (Exception ex) {
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "Cannot delete session because historical booking audit records exist."
-                );
+        User changedByUser = currentUser != null
+                ? userRepository.findById(currentUser.getId()).orElse(null)
+                : null;
+
+        List<Booking> sessionBookings = bookingRepository.findByClassSessionId(id);
+        for (Booking booking : sessionBookings) {
+            if (booking.getStatus() == BookingStatus.BOOKED || booking.getStatus() == BookingStatus.WAITLISTED) {
+                BookingStatus previousStatus = booking.getStatus();
+                booking.setStatus(BookingStatus.CANCELLED);
+                booking.setWaitlistPosition(null);
+                bookingRepository.save(booking);
+
+                bookingHistoryRepository.save(new BookingHistory(
+                        booking,
+                        previousStatus,
+                        BookingStatus.CANCELLED,
+                        changedByUser,
+                        "Booking cancelled because session was deleted by staff"
+                ));
             }
         }
 
-        classSessionRepository.delete(session);
+        // Soft-delete the session so bookings and append-only BookingHistory retain referential integrity
+        session.setDeleted(true);
+        classSessionRepository.save(session);
+    }
+
+    private ClassSession findActiveSessionOrThrow(Long id) {
+        ClassSession session = classSessionRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Session not found with id: " + id));
+        if (session.isDeleted()) {
+            throw new EntityNotFoundException("Session not found with id: " + id);
+        }
+        return session;
+    }
+
+    private void assertSessionAccessible(ClassSession session, CustomUserDetails currentUser, String action) {
+        // Non-Negotiable RBAC: Instructors can only access sessions where they are primary or co-instructor
+        if (currentUser != null && currentUser.getRole() == Role.INSTRUCTOR) {
+            boolean isAssigned = session.getPrimaryInstructor().getId().equals(currentUser.getId()) ||
+                    session.getCoInstructors().stream().anyMatch(ci -> ci.getId().equals(currentUser.getId()));
+            if (!isAssigned) {
+                throw new AccessDeniedException("Instructors can only " + action + " sessions where they are assigned as primary or co-instructor");
+            }
+        }
+    }
+
+    private String escapeCsv(String value) {
+        if (value == null) {
+            return "";
+        }
+        boolean needsQuotes = value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r");
+        if (!needsQuotes) {
+            return value;
+        }
+        return "\"" + value.replace("\"", "\"\"") + "\"";
     }
 
     private User validateInstructorRole(Long instructorId, String roleDescription) {
@@ -424,7 +491,7 @@ public class ClassSessionService {
             Long excludeSessionId
     ) {
         LocalTime endTime = validateAndComputeEndTime(startTime, durationMinutes);
-        List<ClassSession> existingSessions = classSessionRepository.findBySessionDate(sessionDate);
+        List<ClassSession> existingSessions = classSessionRepository.findBySessionDateAndDeletedFalse(sessionDate);
 
         Optional<String> conflictReason = findTimeConflictReason(
                 existingSessions,

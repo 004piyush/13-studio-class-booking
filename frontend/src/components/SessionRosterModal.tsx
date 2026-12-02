@@ -2,19 +2,24 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
+  Download,
   History,
   MapPin,
+  Pencil,
   Search,
+  Trash2,
   UserPlus,
   Users,
   XCircle,
 } from 'lucide-react';
 import { bookingsApi, membersApi, sessionsApi } from '../api/endpoints';
-import { extractErrorMessage } from '../api/client';
+import { extractBlobErrorMessage, extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { BookingResponse, MemberResponse, SessionResponse } from '../types/api';
 import { formatShortDate, formatTime, getDisciplineTone } from '../utils/formatters';
 import { BookingHistoryDrawer } from './BookingHistoryDrawer';
+import { DeleteSessionModal } from './DeleteSessionModal';
+import { EditSessionModal } from './EditSessionModal';
 import { Modal } from './Modal';
 import { BookingStatusBadge } from './StatusBadge';
 
@@ -22,11 +27,18 @@ interface SessionRosterModalProps {
   session: SessionResponse | null;
   onClose: () => void;
   onChanged: () => void;
+  onSessionUpdated?: (updated: SessionResponse) => void;
 }
 
-export function SessionRosterModal({ session, onClose, onChanged }: SessionRosterModalProps) {
+export function SessionRosterModal({
+  session,
+  onClose,
+  onChanged,
+  onSessionUpdated,
+}: SessionRosterModalProps) {
   const { isStaff } = useAuth();
 
+  const [currentSession, setCurrentSession] = useState<SessionResponse | null>(session);
   const [bookings, setBookings] = useState<BookingResponse[]>([]);
   const [members, setMembers] = useState<MemberResponse[]>([]);
   const [loading, setLoading] = useState(false);
@@ -42,8 +54,16 @@ export function SessionRosterModal({ session, onClose, onChanged }: SessionRoste
   const [cancellingBookingId, setCancellingBookingId] = useState<number | null>(null);
   const [cancelNote, setCancelNote] = useState('');
   const [actionBusyId, setActionBusyId] = useState<number | null>(null);
+  const [exportingCsv, setExportingCsv] = useState(false);
+
+  const [editTarget, setEditTarget] = useState<SessionResponse | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SessionResponse | null>(null);
 
   const [historyTarget, setHistoryTarget] = useState<{ id: number; memberName: string } | null>(null);
+
+  useEffect(() => {
+    setCurrentSession(session);
+  }, [session]);
 
   const loadRoster = useCallback(async () => {
     if (!session) return;
@@ -197,67 +217,128 @@ export function SessionRosterModal({ session, onClose, onChanged }: SessionRoste
     }
   };
 
-  if (!session) return null;
+  const handleExportCsv = async () => {
+    if (!currentSession) return;
+    setError(null);
+    setFeedback(null);
+    setExportingCsv(true);
+    try {
+      const blob = await sessionsApi.exportAttendanceCsv(currentSession.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `session-${currentSession.id}-attendance.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setFeedback({
+        tone: 'success',
+        text: `Exported session-${currentSession.id}-attendance.csv.`,
+      });
+    } catch (err) {
+      setError(await extractBlobErrorMessage(err, 'Failed to export attendance CSV.'));
+    } finally {
+      setExportingCsv(false);
+    }
+  };
 
-  const liveBookedCount = bookings.length > 0 || !loading ? bookedRows.length : session.bookedCount;
+  if (!currentSession) return null;
+
+  const liveBookedCount = bookings.length > 0 || !loading ? bookedRows.length : currentSession.bookedCount;
   const liveWaitlistCount =
-    bookings.length > 0 || !loading ? waitlistedRows.length : session.waitlistedCount;
+    bookings.length > 0 || !loading ? waitlistedRows.length : currentSession.waitlistedCount;
 
   return (
     <>
       <Modal
-        open={Boolean(session)}
+        open={Boolean(currentSession)}
         onClose={onClose}
-        title={session.classTitle}
-        subtitle={`${formatShortDate(session.sessionDate)} · ${formatTime(session.startTime)}–${formatTime(
-          session.endTime
-        )} · ${session.room}`}
+        title={currentSession.classTitle}
+        subtitle={`${formatShortDate(currentSession.sessionDate)} · ${formatTime(currentSession.startTime)}–${formatTime(
+          currentSession.endTime
+        )} · ${currentSession.room}`}
         maxWidthClass="max-w-3xl"
       >
         <div className="space-y-5">
-          {/* Session Meta Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-md bg-[#FAF9F7] dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34]">
-            <div className="flex flex-wrap items-center gap-3 text-xs text-[#5E626A] dark:text-[#9CA3AF]">
-              <span
-                className={`px-2 py-0.5 font-medium rounded border ${getDisciplineTone(
-                  session.discipline
-                )}`}
-              >
-                {session.discipline}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5" />
-                {session.room}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" />
-                {session.durationMinutes} min
-              </span>
-              <span>
-                Lead:{' '}
-                <strong className="text-[#141518] dark:text-[#F0F2F5] font-medium">
-                  {session.primaryInstructor.name}
-                </strong>
-                {session.coInstructors.length > 0 && (
-                  <> + {session.coInstructors.map((c) => c.name).join(', ')}</>
+          {/* Session Meta Strip & Actions */}
+          <div className="p-3.5 rounded-md bg-[#FAF9F7] dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+                <span
+                  className={`px-2 py-0.5 font-medium rounded border ${getDisciplineTone(
+                    currentSession.discipline
+                  )}`}
+                >
+                  {currentSession.discipline}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5" />
+                  {currentSession.room}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" />
+                  {currentSession.durationMinutes} min
+                </span>
+                <span>
+                  Lead:{' '}
+                  <strong className="text-[#141518] dark:text-[#F0F2F5] font-medium">
+                    {currentSession.primaryInstructor.name}
+                  </strong>
+                  {currentSession.coInstructors.length > 0 && (
+                    <> + {currentSession.coInstructors.map((c) => c.name).join(', ')}</>
+                  )}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 text-xs font-medium tabular-nums">
+                <span
+                  className={`px-2.5 py-1 rounded border ${
+                    liveBookedCount >= currentSession.capacity
+                      ? 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+                      : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                  }`}
+                >
+                  {liveBookedCount} / {currentSession.capacity} Booked
+                </span>
+                {liveWaitlistCount > 0 && (
+                  <span className="px-2.5 py-1 rounded border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
+                    {liveWaitlistCount} Waitlisted
+                  </span>
                 )}
-              </span>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2 text-xs font-medium tabular-nums">
-              <span
-                className={`px-2.5 py-1 rounded border ${
-                  liveBookedCount >= session.capacity
-                    ? 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
-                    : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                }`}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#E0DDD6] dark:border-[#262B34]">
+              <button
+                type="button"
+                disabled={exportingCsv}
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#141518] dark:text-[#F0F2F5] bg-white dark:bg-[#15181D] hover:bg-[#F5F4F0] dark:hover:bg-[#1E222A] border border-[#E0DDD6] dark:border-[#262B34] rounded-md cursor-pointer disabled:opacity-50"
               >
-                {liveBookedCount} / {session.capacity} Booked
-              </span>
-              {liveWaitlistCount > 0 && (
-                <span className="px-2.5 py-1 rounded border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
-                  {liveWaitlistCount} Waitlisted
-                </span>
+                <Download className="w-3.5 h-3.5 text-[#1B3B6F] dark:text-[#7BA8F5]" />
+                {exportingCsv ? 'Exporting CSV...' : 'Export Attendance CSV'}
+              </button>
+
+              {isStaff && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditTarget(currentSession)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#1B3B6F] dark:text-[#7BA8F5] bg-[#EAEFF8] dark:bg-[#182438] hover:bg-[#dce5f4] dark:hover:bg-[#1F2F49] rounded-md cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Edit Session
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(currentSession)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-800 rounded-md cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete Session
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -346,7 +427,7 @@ export function SessionRosterModal({ session, onClose, onChanged }: SessionRoste
                   >
                     {bookingSubmitting
                       ? 'Booking...'
-                      : liveBookedCount >= session.capacity
+                      : liveBookedCount >= currentSession.capacity
                       ? 'Add to waitlist'
                       : 'Book spot'}
                   </button>
@@ -617,6 +698,27 @@ export function SessionRosterModal({ session, onClose, onChanged }: SessionRoste
         bookingId={historyTarget?.id ?? null}
         memberName={historyTarget?.memberName}
         onClose={() => setHistoryTarget(null)}
+      />
+
+      <EditSessionModal
+        session={editTarget}
+        onClose={() => setEditTarget(null)}
+        onUpdated={(updated) => {
+          setCurrentSession(updated);
+          onSessionUpdated?.(updated);
+          onChanged();
+          setFeedback({ tone: 'success', text: 'Session details updated.' });
+        }}
+      />
+
+      <DeleteSessionModal
+        session={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={() => {
+          setDeleteTarget(null);
+          onClose();
+          onChanged();
+        }}
       />
     </>
   );

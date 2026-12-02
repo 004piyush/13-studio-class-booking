@@ -27,6 +27,7 @@ public final class ClassSessionSpecifications {
     ) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.isFalse(root.get("deleted")));
 
             if (date != null) {
                 predicates.add(cb.equal(root.get("sessionDate"), date));

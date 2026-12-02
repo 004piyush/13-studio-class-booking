@@ -6,10 +6,10 @@
 
 # Private AI context & local rules
 GEMINI.md
-/README.md
 .agents/
 .gemini/
 .context/
+skills-lock.json
 
 # Build & dependency artifacts
 backend/target/

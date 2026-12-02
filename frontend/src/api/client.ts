@@ -59,3 +59,21 @@ export function extractErrorMessage(err: unknown, fallback = 'Something went wro
   }
   return fallback;
 }
+
+export async function extractBlobErrorMessage(
+  err: unknown,
+  fallback = 'Something went wrong. Please try again.'
+): Promise<string> {
+  if (axios.isAxiosError(err) && err.response?.data instanceof Blob) {
+    try {
+      const text = await err.response.data.text();
+      const parsed = JSON.parse(text) as Partial<ApiErrorResponse>;
+      if (parsed?.message && typeof parsed.message === 'string') {
+        return parsed.message;
+      }
+    } catch {
+      // Fallback to standard error extractor below
+    }
+  }
+  return extractErrorMessage(err, fallback);
+}

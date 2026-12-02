@@ -1,9 +1,11 @@
 package com.studio.booking.controller;
 
 import com.studio.booking.dto.booking.*;
+import com.studio.booking.entity.BookingStatus;
 import com.studio.booking.security.CustomUserDetails;
 import com.studio.booking.service.BookingService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,6 +24,19 @@ public class BookingController {
         this.bookingService = bookingService;
     }
 
+    @GetMapping
+    @PreAuthorize("hasRole('STAFF')")
+    public ResponseEntity<Page<BookingPageItemDto>> listBookings(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) BookingStatus status,
+            @RequestParam(required = false) Long classId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "15") int size,
+            @RequestParam(defaultValue = "createdAt,desc") String sort
+    ) {
+        return ResponseEntity.ok(bookingService.searchBookings(search, status, classId, page, size, sort));
+    }
+
     @PostMapping
     @PreAuthorize("hasRole('STAFF')")
     public ResponseEntity<BookingResponse> createBooking(
@@ -29,6 +44,17 @@ public class BookingController {
             @AuthenticationPrincipal CustomUserDetails currentUser
     ) {
         BookingResponse response = bookingService.createBooking(request, currentUser);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PostMapping("/{id}/notes")
+    @PreAuthorize("hasRole('STAFF')")
+    public ResponseEntity<BookingHistoryResponse> addBookingNote(
+            @PathVariable Long id,
+            @Valid @RequestBody AddBookingNoteRequest request,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        BookingHistoryResponse response = bookingService.addBookingNote(id, request, currentUser);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

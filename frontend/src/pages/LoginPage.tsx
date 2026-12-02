@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ArrowLeft, KeyRound, ShieldCheck, UserCheck } from 'lucide-react';
+import { ArrowLeft, Info, KeyRound, ShieldCheck, UserCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { extractErrorMessage } from '../api/client';
 import { AtelierLogo } from '../components/AtelierLogo';
@@ -148,6 +148,13 @@ export function LoginPage() {
                 {submitting ? 'Signing in...' : 'Sign in to workspace'}
               </button>
             </form>
+
+            <div className="mt-5 flex items-start gap-2.5 px-3.5 py-2.5 rounded-md bg-[#FAF9F7] dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+              <Info className="w-4 h-4 text-[#1B3B6F] dark:text-[#7BA8F5] shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                Hosted on Render&apos;s free tier—the first API request after 15 minutes of inactivity may take 30–50 seconds while the server wakes up.
+              </p>
+            </div>
           </div>
 
           {/* Quick Demo Credentials */}

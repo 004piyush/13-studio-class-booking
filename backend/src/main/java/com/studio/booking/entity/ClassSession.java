@@ -63,6 +63,9 @@ public class ClassSession {
     )
     private Set<User> coInstructors = new HashSet<>();
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean deleted = false;
+
     /**
      * Optimistic lock version counter to prevent lost updates during concurrent edits.
      * Transactional booking/cancellation services will additionally acquire a row-level
@@ -181,6 +184,14 @@ public class ClassSession {
 
     public void removeCoInstructor(User instructor) {
         this.coInstructors.remove(instructor);
+    }
+
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(boolean deleted) {
+        this.deleted = deleted;
     }
 
     public Long getVersion() {

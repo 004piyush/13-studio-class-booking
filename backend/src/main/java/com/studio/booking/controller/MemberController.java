@@ -25,7 +25,7 @@ public class MemberController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('STAFF', 'INSTRUCTOR')")
+    @PreAuthorize("hasRole('STAFF')")
     public ResponseEntity<List<MemberResponse>> getMembers(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) MembershipStatus status
@@ -40,7 +40,7 @@ public class MemberController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('STAFF', 'INSTRUCTOR')")
+    @PreAuthorize("hasRole('STAFF')")
     public ResponseEntity<MemberResponse> getMemberById(@PathVariable Long id) {
         return ResponseEntity.ok(memberService.getMemberById(id));
     }

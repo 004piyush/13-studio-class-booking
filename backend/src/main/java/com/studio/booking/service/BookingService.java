@@ -1,22 +1,34 @@
 package com.studio.booking.service;
 
+import com.studio.booking.dto.booking.AddBookingNoteRequest;
 import com.studio.booking.dto.booking.BookingHistoryResponse;
+import com.studio.booking.dto.booking.BookingPageItemDto;
 import com.studio.booking.dto.booking.BookingResponse;
 import com.studio.booking.dto.booking.CancelBookingRequest;
 import com.studio.booking.dto.booking.CreateBookingRequest;
 import com.studio.booking.dto.booking.MarkAttendanceRequest;
 import com.studio.booking.entity.Booking;
+import com.studio.booking.entity.BookingHistory;
+import com.studio.booking.entity.BookingStatus;
 import com.studio.booking.entity.ClassSession;
 import com.studio.booking.entity.Role;
+import com.studio.booking.entity.User;
 import com.studio.booking.repository.BookingHistoryRepository;
 import com.studio.booking.repository.BookingRepository;
+import com.studio.booking.repository.BookingSpecifications;
 import com.studio.booking.repository.ClassSessionRepository;
+import com.studio.booking.repository.UserRepository;
 import com.studio.booking.security.CustomUserDetails;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.OptimisticLockException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -40,17 +52,20 @@ public class BookingService {
     private final BookingRepository bookingRepository;
     private final BookingHistoryRepository bookingHistoryRepository;
     private final ClassSessionRepository classSessionRepository;
+    private final UserRepository userRepository;
 
     public BookingService(
             BookingTransactionExecutor transactionExecutor,
             BookingRepository bookingRepository,
             BookingHistoryRepository bookingHistoryRepository,
-            ClassSessionRepository classSessionRepository
+            ClassSessionRepository classSessionRepository,
+            UserRepository userRepository
     ) {
         this.transactionExecutor = transactionExecutor;
         this.bookingRepository = bookingRepository;
         this.bookingHistoryRepository = bookingHistoryRepository;
         this.classSessionRepository = classSessionRepository;
+        this.userRepository = userRepository;
     }
 
     public BookingResponse createBooking(CreateBookingRequest request, CustomUserDetails currentUser) {
@@ -101,6 +116,9 @@ public class BookingService {
     public List<BookingResponse> getBookingsForSession(Long sessionId, CustomUserDetails currentUser) {
         ClassSession session = classSessionRepository.findById(sessionId)
                 .orElseThrow(() -> new EntityNotFoundException("Session not found with id: " + sessionId));
+        if (session.isDeleted()) {
+            throw new EntityNotFoundException("Session not found with id: " + sessionId);
+        }
 
         if (currentUser != null && currentUser.getRole() == Role.INSTRUCTOR) {
             boolean isAssigned = session.getPrimaryInstructor().getId().equals(currentUser.getId()) ||
@@ -137,11 +155,70 @@ public class BookingService {
     }
 
     @Transactional(readOnly = true)
+    public Page<BookingPageItemDto> searchBookings(
+            String search,
+            BookingStatus status,
+            Long classId,
+            int page,
+            int size,
+            String sortParam
+    ) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), 100);
+        Sort sort = parseBookingSort(sortParam);
+        Pageable pageable = PageRequest.of(safePage, safeSize, sort);
+        Specification<Booking> spec = BookingSpecifications.withFilters(search, status, classId);
+        return bookingRepository.findAll(spec, pageable).map(BookingPageItemDto::fromEntity);
+    }
+
+    @Transactional
+    public BookingHistoryResponse addBookingNote(Long bookingId, AddBookingNoteRequest request, CustomUserDetails currentUser) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new EntityNotFoundException("Booking not found with id: " + bookingId));
+
+        User changedByUser = currentUser != null
+                ? userRepository.findById(currentUser.getId()).orElse(null)
+                : null;
+
+        // Append-only staff note: preserves current status while logging attribution and timestamp
+        BookingHistory history = new BookingHistory(
+                booking,
+                booking.getStatus(),
+                booking.getStatus(),
+                changedByUser,
+                request.note().trim()
+        );
+        BookingHistory saved = bookingHistoryRepository.save(history);
+        return BookingHistoryResponse.fromEntity(saved);
+    }
+
+    @Transactional(readOnly = true)
     public List<BookingHistoryResponse> getAuditLog() {
         return bookingHistoryRepository.findAllByOrderByCreatedAtDesc()
                 .stream()
                 .map(BookingHistoryResponse::fromEntity)
                 .toList();
+    }
+
+    private Sort parseBookingSort(String sortParam) {
+        if (sortParam == null || sortParam.isBlank()) {
+            return Sort.by(Sort.Order.desc("createdAt"));
+        }
+        String[] parts = sortParam.split(",");
+        String field = parts[0].trim();
+        Sort.Direction direction = (parts.length > 1 && "asc".equalsIgnoreCase(parts[1].trim()))
+                ? Sort.Direction.ASC
+                : Sort.Direction.DESC;
+
+        return switch (field) {
+            case "sessionDate", "date" -> Sort.by(direction, "classSession.sessionDate")
+                    .and(Sort.by(direction, "classSession.startTime"));
+            case "memberName", "member" -> Sort.by(direction, "member.name");
+            case "status" -> Sort.by(direction, "status");
+            case "classTitle" -> Sort.by(direction, "classSession.studioClass.title");
+            case "createdAt" -> Sort.by(direction, "createdAt");
+            default -> Sort.by(Sort.Order.desc("createdAt"));
+        };
     }
 
     @Transactional(readOnly = true)

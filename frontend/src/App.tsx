@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { Layout } from './components/Layout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuditLogPage } from './pages/AuditLogPage';
+import { BookingsPage } from './pages/BookingsPage';
 import { ClassesPage } from './pages/ClassesPage';
 import { InstructorsPage } from './pages/InstructorsPage';
 import { LandingPage } from './pages/LandingPage';
@@ -27,6 +28,7 @@ export function App() {
                 <Route path="/schedule" element={<SchedulePage />} />
 
                 <Route element={<ProtectedRoute allowedRoles={['STAFF']} />}>
+                  <Route path="/bookings" element={<BookingsPage />} />
                   <Route path="/classes" element={<ClassesPage />} />
                   <Route path="/instructors" element={<InstructorsPage />} />
                   <Route path="/members" element={<MembersPage />} />
