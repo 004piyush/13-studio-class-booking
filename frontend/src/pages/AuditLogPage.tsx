@@ -5,6 +5,7 @@ import { extractErrorMessage } from '../api/client';
 import type { BookingHistoryResponse, BookingStatus } from '../types/api';
 import { formatTimestamp } from '../utils/formatters';
 import { BookingStatusBadge } from '../components/StatusBadge';
+import { TableSkeleton } from '../components/TableSkeleton';
 
 export function AuditLogPage() {
   const [entries, setEntries] = useState<BookingHistoryResponse[]>([]);
@@ -47,10 +48,10 @@ export function AuditLogPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-display font-bold text-[#141518] dark:text-[#F0F2F5] tracking-tight">
+          <h1 className="text-2xl font-display font-bold text-[#1C1917] dark:text-[#F5F5F4] tracking-tight">
             Studio Audit Log
           </h1>
-          <p className="text-sm text-[#5E626A] dark:text-[#9CA3AF] mt-1">
+          <p className="text-sm text-[#57534E] dark:text-[#A8A29E] mt-1">
             Immutable, append-only record of every booking creation, promotion, cancellation, and attendance settlement.
           </p>
         </div>
@@ -58,7 +59,7 @@ export function AuditLogPage() {
         <button
           type="button"
           onClick={loadAuditLog}
-          className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-[#141518] dark:text-[#F0F2F5] bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] hover:bg-[#FAF9F7] dark:hover:bg-[#1E222A] rounded-md cursor-pointer self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] hover:bg-[#F5F2EB] dark:hover:bg-[#24201E] rounded-md cursor-pointer self-start sm:self-auto"
         >
           <RefreshCw className="w-4 h-4" />
           Refresh
@@ -66,22 +67,22 @@ export function AuditLogPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-4 flex flex-col sm:flex-row gap-3">
+      <div className="bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg p-4 flex flex-col sm:flex-row gap-3">
         <div className="flex-1 relative">
-          <Search className="w-4 h-4 text-[#5E626A] dark:text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#57534E] dark:text-[#A8A29E] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by booking ID, staff/instructor name, or note..."
-            className="w-full pl-9 pr-3 py-2 text-sm bg-white dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]"
+            className="w-full pl-9 pr-3 py-2 text-sm bg-white dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524] rounded-md text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#C2593F]/20 focus:border-[#C2593F]"
           />
         </div>
 
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as BookingStatus | '')}
-          className="px-3 py-2 text-sm border border-[#E0DDD6] dark:border-[#262B34] rounded-md bg-white dark:bg-[#111419] text-[#141518] dark:text-[#F0F2F5]"
+          className="px-3 py-2 text-sm border border-[#E7E5E4] dark:border-[#292524] rounded-md bg-white dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#C2593F]/20 focus:border-[#C2593F]"
         >
           <option value="">All target statuses</option>
           <option value="BOOKED">Booked</option>
@@ -98,20 +99,18 @@ export function AuditLogPage() {
         </div>
       )}
 
-      <div className="bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg overflow-hidden">
+      <div className="bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-sm text-[#5E626A] dark:text-[#9CA3AF]">
-            Loading audit events...
-          </div>
+          <TableSkeleton columns={5} rows={6} />
         ) : filteredEntries.length === 0 ? (
-          <div className="p-10 text-center text-sm text-[#5E626A] dark:text-[#9CA3AF]">
+          <div className="p-10 text-center text-sm text-[#57534E] dark:text-[#A8A29E]">
             No audit log entries match the current filter.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E0DDD6] dark:border-[#262B34] bg-[#FAF9F7] dark:bg-[#111419] text-xs font-medium text-[#5E626A] dark:text-[#9CA3AF]">
+                <tr className="border-b border-[#E7E5E4] dark:border-[#292524] bg-[#F5F2EB] dark:bg-[#141210] text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
                   <th className="py-3 px-4">Timestamp</th>
                   <th className="py-3 px-4">Booking</th>
                   <th className="py-3 px-4">Transition</th>
@@ -119,31 +118,31 @@ export function AuditLogPage() {
                   <th className="py-3 px-4">Note</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E0DDD6] dark:divide-[#262B34] text-sm">
+              <tbody className="divide-y divide-[#E7E5E4] dark:divide-[#292524] text-sm">
                 {filteredEntries.map((entry) => (
                   <tr
                     key={entry.id}
-                    className="hover:bg-[#FAF9F7]/70 dark:hover:bg-[#1B1F26]/70"
+                    className="hover:bg-[#F5F2EB]/70 dark:hover:bg-[#24201E]/70"
                   >
-                    <td className="py-3.5 px-4 text-xs text-[#5E626A] dark:text-[#9CA3AF] whitespace-nowrap tabular-nums">
+                    <td className="py-3.5 px-4 text-xs text-[#57534E] dark:text-[#A8A29E] whitespace-nowrap tabular-nums">
                       {formatTimestamp(entry.createdAt)}
                     </td>
-                    <td className="py-3.5 px-4 text-xs font-medium text-[#141518] dark:text-[#F0F2F5] tabular-nums whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-xs font-medium text-[#1C1917] dark:text-[#F5F5F4] tabular-nums whitespace-nowrap">
                       #{entry.bookingId}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         {!entry.oldStatus ? (
                           <>
-                            <span className="text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+                            <span className="text-xs text-[#57534E] dark:text-[#A8A29E]">
                               Created
                             </span>
-                            <ArrowRight className="w-3.5 h-3.5 text-[#5E626A] dark:text-[#9CA3AF]" />
+                            <ArrowRight className="w-3.5 h-3.5 text-[#57534E] dark:text-[#A8A29E]" />
                             <BookingStatusBadge status={entry.newStatus} />
                           </>
                         ) : entry.oldStatus === entry.newStatus ? (
                           <>
-                            <span className="text-xs font-medium text-[#1B3B6F] dark:text-[#7BA8F5]">
+                            <span className="text-xs font-medium text-[#C2593F] dark:text-[#E07A5F]">
                               Note
                             </span>
                             <BookingStatusBadge status={entry.newStatus} />
@@ -151,21 +150,21 @@ export function AuditLogPage() {
                         ) : (
                           <>
                             <BookingStatusBadge status={entry.oldStatus} />
-                            <ArrowRight className="w-3.5 h-3.5 text-[#5E626A] dark:text-[#9CA3AF]" />
+                            <ArrowRight className="w-3.5 h-3.5 text-[#57534E] dark:text-[#A8A29E]" />
                             <BookingStatusBadge status={entry.newStatus} />
                           </>
                         )}
                       </div>
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="text-xs font-medium text-[#141518] dark:text-[#F0F2F5]">
+                      <div className="text-xs font-medium text-[#1C1917] dark:text-[#F5F5F4]">
                         {entry.changedByName}
                       </div>
-                      <div className="text-[11px] text-[#5E626A] dark:text-[#9CA3AF]">
+                      <div className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">
                         {entry.changedByRole}
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 text-xs text-[#141518] dark:text-[#F0F2F5] max-w-md">
+                    <td className="py-3.5 px-4 text-xs text-[#1C1917] dark:text-[#F5F5F4] max-w-md">
                       {entry.note || '—'}
                     </td>
                   </tr>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { sessionsApi } from '../api/endpoints';
 import { extractErrorMessage } from '../api/client';
+import { useToast } from '../context/ToastContext';
 import type { SessionResponse } from '../types/api';
 import { formatShortDate, formatTime } from '../utils/formatters';
 import { Modal } from './Modal';
@@ -13,6 +14,7 @@ interface DeleteSessionModalProps {
 }
 
 export function DeleteSessionModal({ session, onClose, onDeleted }: DeleteSessionModalProps) {
+  const toast = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,6 +29,7 @@ export function DeleteSessionModal({ session, onClose, onDeleted }: DeleteSessio
     setSubmitting(true);
     try {
       await sessionsApi.delete(session.id);
+      toast.success(`Deleted session: ${session.classTitle}.`);
       onDeleted();
       onClose();
     } catch (err) {
@@ -67,7 +70,7 @@ export function DeleteSessionModal({ session, onClose, onDeleted }: DeleteSessio
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="px-4 py-2 text-sm font-medium text-[#5E626A] dark:text-[#9CA3AF] border border-[#E0DDD6] dark:border-[#262B34] rounded-md cursor-pointer"
+            className="px-4 py-2 text-sm font-medium text-[#57534E] dark:text-[#A8A29E] border border-[#E7E5E4] dark:border-[#292524] rounded-md cursor-pointer"
           >
             Keep session
           </button>

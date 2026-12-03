@@ -78,9 +78,9 @@ export function getDisciplineTone(discipline: string): string {
     case 'hiit':
       return 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
     case 'cycling':
-      return 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800';
+      return 'bg-[#FDF3F0] text-[#9A3F29] border-[#F0D5CC] dark:bg-[#2E1A15] dark:text-[#E5927C] dark:border-[#4D2B22]';
     case 'meditation':
-      return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700';
+      return 'bg-stone-100 text-stone-700 border-stone-200 dark:bg-stone-800/80 dark:text-stone-300 dark:border-stone-700';
     default:
       return 'bg-stone-100 text-stone-700 border-stone-200 dark:bg-stone-800/80 dark:text-stone-300 dark:border-stone-700';
   }

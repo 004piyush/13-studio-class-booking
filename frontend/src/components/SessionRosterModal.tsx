@@ -6,7 +6,6 @@ import {
   History,
   MapPin,
   Pencil,
-  Search,
   Trash2,
   UserPlus,
   Users,
@@ -15,11 +14,13 @@ import {
 import { bookingsApi, membersApi, sessionsApi } from '../api/endpoints';
 import { extractBlobErrorMessage, extractErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import type { BookingResponse, MemberResponse, SessionResponse } from '../types/api';
 import { formatShortDate, formatTime, getDisciplineTone } from '../utils/formatters';
 import { BookingHistoryDrawer } from './BookingHistoryDrawer';
 import { DeleteSessionModal } from './DeleteSessionModal';
 import { EditSessionModal } from './EditSessionModal';
+import { MemberCombobox } from './MemberCombobox';
 import { Modal } from './Modal';
 import { BookingStatusBadge } from './StatusBadge';
 
@@ -37,6 +38,7 @@ export function SessionRosterModal({
   onSessionUpdated,
 }: SessionRosterModalProps) {
   const { isStaff } = useAuth();
+  const toast = useToast();
 
   const [currentSession, setCurrentSession] = useState<SessionResponse | null>(session);
   const [bookings, setBookings] = useState<BookingResponse[]>([]);
@@ -45,7 +47,6 @@ export function SessionRosterModal({
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'amber'; text: string } | null>(null);
 
-  const [memberSearch, setMemberSearch] = useState('');
   const [selectedMemberId, setSelectedMemberId] = useState<string>('');
   const [bookingNote, setBookingNote] = useState('');
   const [includeExpired, setIncludeExpired] = useState(false);
@@ -87,7 +88,6 @@ export function SessionRosterModal({
     if (session) {
       setFeedback(null);
       setError(null);
-      setMemberSearch('');
       setSelectedMemberId('');
       setBookingNote('');
       setCancellingBookingId(null);
@@ -122,15 +122,19 @@ export function SessionRosterModal({
     return ids;
   }, [bookings]);
 
-  const filteredMembers = useMemo(() => {
-    const q = memberSearch.trim().toLowerCase();
+  const eligibleMembers = useMemo(() => {
     return members.filter((m) => {
       if (!includeExpired && m.membershipStatus === 'EXPIRED') return false;
       if (activeMemberIdsInSession.has(m.id)) return false;
-      if (!q) return true;
-      return m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q);
+      return true;
     });
-  }, [members, memberSearch, includeExpired, activeMemberIdsInSession]);
+  }, [members, includeExpired, activeMemberIdsInSession]);
+
+  useEffect(() => {
+    if (selectedMemberId && !eligibleMembers.some((m) => String(m.id) === selectedMemberId)) {
+      setSelectedMemberId('');
+    }
+  }, [eligibleMembers, selectedMemberId]);
 
   const handleBookMember = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -236,8 +240,11 @@ export function SessionRosterModal({
         tone: 'success',
         text: `Exported session-${currentSession.id}-attendance.csv.`,
       });
+      toast.success(`Exported session-${currentSession.id}-attendance.csv.`);
     } catch (err) {
-      setError(await extractBlobErrorMessage(err, 'Failed to export attendance CSV.'));
+      const msg = await extractBlobErrorMessage(err, 'Failed to export attendance CSV.');
+      setError(msg);
+      toast.error(msg);
     } finally {
       setExportingCsv(false);
     }
@@ -262,9 +269,9 @@ export function SessionRosterModal({
       >
         <div className="space-y-5">
           {/* Session Meta Strip & Actions */}
-          <div className="p-3.5 rounded-md bg-[#FAF9F7] dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] space-y-3">
+          <div className="p-3.5 rounded-md bg-[#F5F2EB] dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-3 text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-[#57534E] dark:text-[#A8A29E]">
                 <span
                   className={`px-2 py-0.5 font-medium rounded border ${getDisciplineTone(
                     currentSession.discipline
@@ -282,7 +289,7 @@ export function SessionRosterModal({
                 </span>
                 <span>
                   Lead:{' '}
-                  <strong className="text-[#141518] dark:text-[#F0F2F5] font-medium">
+                  <strong className="text-[#1C1917] dark:text-[#F5F5F4] font-medium">
                     {currentSession.primaryInstructor.name}
                   </strong>
                   {currentSession.coInstructors.length > 0 && (
@@ -309,14 +316,14 @@ export function SessionRosterModal({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#E0DDD6] dark:border-[#262B34]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#E7E5E4] dark:border-[#292524]">
               <button
                 type="button"
                 disabled={exportingCsv}
                 onClick={handleExportCsv}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#141518] dark:text-[#F0F2F5] bg-white dark:bg-[#15181D] hover:bg-[#F5F4F0] dark:hover:bg-[#1E222A] border border-[#E0DDD6] dark:border-[#262B34] rounded-md cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#1C1917] dark:text-[#F5F5F4] bg-white dark:bg-[#1C1917] hover:bg-[#FAF9F6] dark:hover:bg-[#24201E] border border-[#E7E5E4] dark:border-[#292524] rounded-md cursor-pointer disabled:opacity-50"
               >
-                <Download className="w-3.5 h-3.5 text-[#1B3B6F] dark:text-[#7BA8F5]" />
+                <Download className="w-3.5 h-3.5 text-[#C2593F] dark:text-[#E07A5F]" />
                 {exportingCsv ? 'Exporting CSV...' : 'Export Attendance CSV'}
               </button>
 
@@ -325,7 +332,7 @@ export function SessionRosterModal({
                   <button
                     type="button"
                     onClick={() => setEditTarget(currentSession)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#1B3B6F] dark:text-[#7BA8F5] bg-[#EAEFF8] dark:bg-[#182438] hover:bg-[#dce5f4] dark:hover:bg-[#1F2F49] rounded-md cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#C2593F] dark:text-[#E07A5F] bg-[#FDF3F0] dark:bg-[#2E1A15] hover:bg-[#FAE7E1] dark:hover:bg-[#3A221C] rounded-md cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     Edit Session
@@ -365,65 +372,38 @@ export function SessionRosterModal({
           {isStaff && (
             <form
               onSubmit={handleBookMember}
-              className="p-4 rounded-lg border border-[#E0DDD6] dark:border-[#262B34] bg-white dark:bg-[#111419] space-y-3"
+              className="p-4 rounded-lg border border-[#E7E5E4] dark:border-[#292524] bg-white dark:bg-[#141210] space-y-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#141518] dark:text-[#F0F2F5]">
-                  <UserPlus className="w-4 h-4 text-[#1B3B6F] dark:text-[#7BA8F5]" />
+                <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4]">
+                  <UserPlus className="w-4 h-4 text-[#C2593F] dark:text-[#E07A5F]" />
                   <span>Book member into session</span>
                 </div>
-                <label className="inline-flex items-center gap-1.5 text-xs text-[#5E626A] dark:text-[#9CA3AF] cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-xs text-[#57534E] dark:text-[#A8A29E] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={includeExpired}
                     onChange={(e) => setIncludeExpired(e.target.checked)}
-                    className="rounded border-[#E0DDD6] dark:border-[#262B34] text-[#1B3B6F] focus:ring-[#1B3B6F]"
+                    className="rounded border-[#E7E5E4] dark:border-[#292524] text-[#C2593F] focus:ring-[#C2593F]"
                   />
                   Show expired members
                 </label>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                <div className="sm:col-span-4 relative">
-                  <Search className="w-3.5 h-3.5 text-[#5E626A] dark:text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={memberSearch}
-                    onChange={(e) => setMemberSearch(e.target.value)}
-                    placeholder="Filter members..."
-                    className="w-full pl-8 pr-3 py-2 text-sm bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]"
+                <div className="sm:col-span-9">
+                  <MemberCombobox
+                    members={eligibleMembers}
+                    selectedId={selectedMemberId}
+                    onSelect={setSelectedMemberId}
                   />
-                </div>
-
-                <div className="sm:col-span-5">
-                  <select
-                    required
-                    value={selectedMemberId}
-                    onChange={(e) => setSelectedMemberId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E0DDD6] dark:border-[#262B34] rounded-md bg-white dark:bg-[#15181D] text-[#141518] dark:text-[#F0F2F5] focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]"
-                  >
-                    <option value="">
-                      {filteredMembers.length === 0
-                        ? 'No matching eligible members'
-                        : 'Select a member...'}
-                    </option>
-                    {filteredMembers.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name} (
-                        {m.membershipStatus === 'EXPIRED'
-                          ? 'EXPIRED'
-                          : `exp ${m.membershipExpiryDate}`}
-                        )
-                      </option>
-                    ))}
-                  </select>
                 </div>
 
                 <div className="sm:col-span-3">
                   <button
                     type="submit"
                     disabled={bookingSubmitting || !selectedMemberId}
-                    className="w-full py-2 px-3 text-sm font-medium text-white bg-[#1B3B6F] hover:bg-[#142D57] dark:bg-[#3B6FD4] dark:hover:bg-[#2E5DB8] disabled:opacity-50 rounded-md transition-colors cursor-pointer"
+                    className="w-full py-2 px-3 text-sm font-medium text-white bg-[#C2593F] hover:bg-[#A84830] dark:bg-[#C2593F] dark:hover:bg-[#A84830] disabled:opacity-50 rounded-md transition-colors cursor-pointer"
                   >
                     {bookingSubmitting
                       ? 'Booking...'
@@ -439,41 +419,41 @@ export function SessionRosterModal({
                 value={bookingNote}
                 onChange={(e) => setBookingNote(e.target.value)}
                 placeholder="Optional note for audit trail (e.g., Front desk walk-in)"
-                className="w-full px-3 py-1.5 text-xs bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]"
+                className="w-full px-3 py-1.5 text-xs bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-md text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#C2593F]/20 focus:border-[#C2593F]"
               />
             </form>
           )}
 
           {/* Roster Lists */}
           {loading ? (
-            <div className="py-8 text-center text-sm text-[#5E626A] dark:text-[#9CA3AF]">
+            <div className="py-8 text-center text-sm text-[#57534E] dark:text-[#A8A29E]">
               Loading roster...
             </div>
           ) : (
             <div className="space-y-5">
               {/* Booked Roster */}
               <section>
-                <h3 className="text-sm font-semibold text-[#141518] dark:text-[#F0F2F5] mb-2 flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[#1B3B6F] dark:text-[#7BA8F5]" />
+                <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4] mb-2 flex items-center gap-2">
+                  <Users className="w-4 h-4 text-[#C2593F] dark:text-[#E07A5F]" />
                   <span>Booked Roster ({bookedRows.length})</span>
                 </h3>
                 {bookedRows.length === 0 ? (
-                  <p className="text-sm text-[#5E626A] dark:text-[#9CA3AF] p-4 rounded-md border border-dashed border-[#E0DDD6] dark:border-[#262B34] text-center">
+                  <p className="text-sm text-[#57534E] dark:text-[#A8A29E] p-4 rounded-md border border-dashed border-[#E7E5E4] dark:border-[#292524] text-center">
                     No active booked members yet.
                   </p>
                 ) : (
-                  <div className="border border-[#E0DDD6] dark:border-[#262B34] rounded-md divide-y divide-[#E0DDD6] dark:divide-[#262B34] bg-white dark:bg-[#111419]">
+                  <div className="border border-[#E7E5E4] dark:border-[#292524] rounded-md divide-y divide-[#E7E5E4] dark:divide-[#292524] bg-white dark:bg-[#141210]">
                     {bookedRows.map((booking) => (
                       <div key={booking.id} className="p-3.5 space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="text-sm font-medium text-[#141518] dark:text-[#F0F2F5]">
+                              <span className="text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4]">
                                 {booking.member.name}
                               </span>
                               <BookingStatusBadge status={booking.status} />
                             </div>
-                            <div className="text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+                            <div className="text-xs text-[#57534E] dark:text-[#A8A29E]">
                               {booking.member.email} · Expires {booking.member.membershipExpiryDate}
                             </div>
                           </div>
@@ -507,7 +487,7 @@ export function SessionRosterModal({
                                   );
                                   setCancelNote('');
                                 }}
-                                className="px-2.5 py-1 text-xs font-medium text-[#5E626A] dark:text-[#9CA3AF] hover:text-rose-800 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-[#E0DDD6] dark:border-[#262B34] rounded cursor-pointer"
+                                className="px-2.5 py-1 text-xs font-medium text-[#57534E] dark:text-[#A8A29E] hover:text-rose-800 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-[#E7E5E4] dark:border-[#292524] rounded cursor-pointer"
                               >
                                 Cancel
                               </button>
@@ -518,7 +498,7 @@ export function SessionRosterModal({
                               onClick={() =>
                                 setHistoryTarget({ id: booking.id, memberName: booking.member.name })
                               }
-                              className="p-1.5 text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-[#F0F2F5] hover:bg-[#F5F4F0] dark:hover:bg-[#1E222A] border border-[#E0DDD6] dark:border-[#262B34] rounded cursor-pointer"
+                              className="p-1.5 text-[#57534E] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] hover:bg-[#FAF9F6] dark:hover:bg-[#24201E] border border-[#E7E5E4] dark:border-[#292524] rounded cursor-pointer"
                             >
                               <History className="w-3.5 h-3.5" />
                             </button>
@@ -526,13 +506,13 @@ export function SessionRosterModal({
                         </div>
 
                         {cancellingBookingId === booking.id && (
-                          <div className="pt-2 flex flex-col sm:flex-row gap-2 border-t border-[#E0DDD6] dark:border-[#262B34]">
+                          <div className="pt-2 flex flex-col sm:flex-row gap-2 border-t border-[#E7E5E4] dark:border-[#292524]">
                             <input
                               type="text"
                               value={cancelNote}
                               onChange={(e) => setCancelNote(e.target.value)}
                               placeholder="Optional cancellation reason..."
-                              className="flex-1 px-3 py-1.5 text-xs bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded focus:outline-none focus:border-[#1B3B6F]"
+                              className="flex-1 px-3 py-1.5 text-xs bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded focus:outline-none focus:border-[#C2593F]"
                             />
                             <div className="flex gap-1.5">
                               <button
@@ -546,7 +526,7 @@ export function SessionRosterModal({
                               <button
                                 type="button"
                                 onClick={() => setCancellingBookingId(null)}
-                                className="px-2.5 py-1.5 text-xs text-[#5E626A] dark:text-[#9CA3AF] border border-[#E0DDD6] dark:border-[#262B34] rounded cursor-pointer"
+                                className="px-2.5 py-1.5 text-xs text-[#57534E] dark:text-[#A8A29E] border border-[#E7E5E4] dark:border-[#292524] rounded cursor-pointer"
                               >
                                 Keep
                               </button>
@@ -561,21 +541,21 @@ export function SessionRosterModal({
 
               {/* Waitlist Section */}
               <section>
-                <h3 className="text-sm font-semibold text-[#141518] dark:text-[#F0F2F5] mb-2">
+                <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4] mb-2">
                   Waitlist Queue ({waitlistedRows.length})
                 </h3>
                 {waitlistedRows.length === 0 ? (
-                  <p className="text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+                  <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">
                     No members currently on the waitlist.
                   </p>
                 ) : (
-                  <div className="border border-[#E0DDD6] dark:border-[#262B34] rounded-md divide-y divide-[#E0DDD6] dark:divide-[#262B34] bg-white dark:bg-[#111419]">
+                  <div className="border border-[#E7E5E4] dark:border-[#292524] rounded-md divide-y divide-[#E7E5E4] dark:divide-[#292524] bg-white dark:bg-[#141210]">
                     {waitlistedRows.map((booking) => (
                       <div key={booking.id} className="p-3.5 space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="text-sm font-medium text-[#141518] dark:text-[#F0F2F5]">
+                              <span className="text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4]">
                                 {booking.member.name}
                               </span>
                               <BookingStatusBadge
@@ -583,7 +563,7 @@ export function SessionRosterModal({
                                 waitlistPosition={booking.waitlistPosition}
                               />
                             </div>
-                            <div className="text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+                            <div className="text-xs text-[#57534E] dark:text-[#A8A29E]">
                               {booking.member.email}
                             </div>
                           </div>
@@ -598,7 +578,7 @@ export function SessionRosterModal({
                                   );
                                   setCancelNote('');
                                 }}
-                                className="px-2.5 py-1 text-xs font-medium text-[#5E626A] dark:text-[#9CA3AF] hover:text-rose-800 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-[#E0DDD6] dark:border-[#262B34] rounded cursor-pointer"
+                                className="px-2.5 py-1 text-xs font-medium text-[#57534E] dark:text-[#A8A29E] hover:text-rose-800 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-[#E7E5E4] dark:border-[#292524] rounded cursor-pointer"
                               >
                                 Remove
                               </button>
@@ -609,7 +589,7 @@ export function SessionRosterModal({
                               onClick={() =>
                                 setHistoryTarget({ id: booking.id, memberName: booking.member.name })
                               }
-                              className="p-1.5 text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-[#F0F2F5] hover:bg-[#F5F4F0] dark:hover:bg-[#1E222A] border border-[#E0DDD6] dark:border-[#262B34] rounded cursor-pointer"
+                              className="p-1.5 text-[#57534E] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] hover:bg-[#FAF9F6] dark:hover:bg-[#24201E] border border-[#E7E5E4] dark:border-[#292524] rounded cursor-pointer"
                             >
                               <History className="w-3.5 h-3.5" />
                             </button>
@@ -617,13 +597,13 @@ export function SessionRosterModal({
                         </div>
 
                         {cancellingBookingId === booking.id && (
-                          <div className="pt-2 flex flex-col sm:flex-row gap-2 border-t border-[#E0DDD6] dark:border-[#262B34]">
+                          <div className="pt-2 flex flex-col sm:flex-row gap-2 border-t border-[#E7E5E4] dark:border-[#292524]">
                             <input
                               type="text"
                               value={cancelNote}
                               onChange={(e) => setCancelNote(e.target.value)}
                               placeholder="Optional removal note..."
-                              className="flex-1 px-3 py-1.5 text-xs bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded focus:outline-none focus:border-[#1B3B6F]"
+                              className="flex-1 px-3 py-1.5 text-xs bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded focus:outline-none focus:border-[#C2593F]"
                             />
                             <div className="flex gap-1.5">
                               <button
@@ -637,7 +617,7 @@ export function SessionRosterModal({
                               <button
                                 type="button"
                                 onClick={() => setCancellingBookingId(null)}
-                                className="px-2.5 py-1.5 text-xs text-[#5E626A] dark:text-[#9CA3AF] border border-[#E0DDD6] dark:border-[#262B34] rounded cursor-pointer"
+                                className="px-2.5 py-1.5 text-xs text-[#57534E] dark:text-[#A8A29E] border border-[#E7E5E4] dark:border-[#292524] rounded cursor-pointer"
                               >
                                 Keep
                               </button>
@@ -653,10 +633,10 @@ export function SessionRosterModal({
               {/* Settled & Cancelled Section */}
               {settledOrCancelledRows.length > 0 && (
                 <section>
-                  <h3 className="text-sm font-semibold text-[#141518] dark:text-[#F0F2F5] mb-2">
+                  <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4] mb-2">
                     Settled &amp; Cancelled ({settledOrCancelledRows.length})
                   </h3>
-                  <div className="border border-[#E0DDD6] dark:border-[#262B34] rounded-md divide-y divide-[#E0DDD6] dark:divide-[#262B34] bg-[#FAF9F7] dark:bg-[#111419]">
+                  <div className="border border-[#E7E5E4] dark:border-[#292524] rounded-md divide-y divide-[#E7E5E4] dark:divide-[#292524] bg-[#F5F2EB] dark:bg-[#141210]">
                     {settledOrCancelledRows.map((booking) => (
                       <div
                         key={booking.id}
@@ -664,12 +644,12 @@ export function SessionRosterModal({
                       >
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-medium text-[#141518] dark:text-[#F0F2F5]">
+                            <span className="text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4]">
                               {booking.member.name}
                             </span>
                             <BookingStatusBadge status={booking.status} />
                           </div>
-                          <div className="text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+                          <div className="text-xs text-[#57534E] dark:text-[#A8A29E]">
                             {booking.member.email}
                           </div>
                         </div>
@@ -679,7 +659,7 @@ export function SessionRosterModal({
                           onClick={() =>
                             setHistoryTarget({ id: booking.id, memberName: booking.member.name })
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-[#F0F2F5] bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs text-[#57534E] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded cursor-pointer"
                         >
                           <History className="w-3.5 h-3.5" />
                           History

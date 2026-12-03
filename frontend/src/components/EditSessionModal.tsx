@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { sessionsApi, usersApi } from '../api/endpoints';
 import { extractErrorMessage } from '../api/client';
+import { useToast } from '../context/ToastContext';
 import type { SessionResponse, UserDto } from '../types/api';
+import { FORM_INPUT_CLASS } from '../utils/styles';
 import { Modal } from './Modal';
 
 interface EditSessionModalProps {
@@ -10,10 +12,10 @@ interface EditSessionModalProps {
   onUpdated: (updated: SessionResponse) => void;
 }
 
-const INPUT_CLASS =
-  'w-full px-3 py-2 text-sm bg-white dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]';
+const INPUT_CLASS = FORM_INPUT_CLASS;
 
 export function EditSessionModal({ session, onClose, onUpdated }: EditSessionModalProps) {
+  const toast = useToast();
   const [instructors, setInstructors] = useState<UserDto[]>([]);
   const [sessionDate, setSessionDate] = useState('');
   const [startTime, setStartTime] = useState('');
@@ -73,6 +75,7 @@ export function EditSessionModal({ session, onClose, onUpdated }: EditSessionMod
         coInstructorIds: coInstructorIds.filter((id) => String(id) !== primaryInstructorId),
       });
       onUpdated(updated);
+      toast.success(`Updated session: ${updated.classTitle}.`);
       onClose();
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to update session.'));
@@ -97,7 +100,7 @@ export function EditSessionModal({ session, onClose, onUpdated }: EditSessionMod
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+            <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
               Date
             </label>
             <input
@@ -109,7 +112,7 @@ export function EditSessionModal({ session, onClose, onUpdated }: EditSessionMod
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+            <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
               Start time
             </label>
             <input
@@ -124,7 +127,7 @@ export function EditSessionModal({ session, onClose, onUpdated }: EditSessionMod
 
         <div className="grid grid-cols-3 gap-3">
           <div>
-            <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+            <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
               Duration (min)
             </label>
             <input
@@ -137,7 +140,7 @@ export function EditSessionModal({ session, onClose, onUpdated }: EditSessionMod
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+            <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
               Capacity
             </label>
             <input
@@ -149,13 +152,13 @@ export function EditSessionModal({ session, onClose, onUpdated }: EditSessionMod
               className={`${INPUT_CLASS} tabular-nums`}
             />
             {session.bookedCount > 0 && (
-              <p className="mt-1 text-[11px] text-[#5E626A] dark:text-[#9CA3AF]">
+              <p className="mt-1 text-[11px] text-[#57534E] dark:text-[#A8A29E]">
                 Min {session.bookedCount} (active booked)
               </p>
             )}
           </div>
           <div>
-            <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+            <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
               Room
             </label>
             <input
@@ -169,7 +172,7 @@ export function EditSessionModal({ session, onClose, onUpdated }: EditSessionMod
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+          <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
             Primary instructor
           </label>
           <select
@@ -189,7 +192,7 @@ export function EditSessionModal({ session, onClose, onUpdated }: EditSessionMod
 
         {instructors.length > 1 && (
           <div>
-            <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1.5">
+            <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1.5">
               Co-instructors (multi-select)
             </label>
             <div className="flex flex-wrap gap-2">
@@ -204,8 +207,8 @@ export function EditSessionModal({ session, onClose, onUpdated }: EditSessionMod
                       onClick={() => toggleCoInstructor(inst.id)}
                       className={`px-2.5 py-1 text-xs rounded border cursor-pointer transition-colors ${
                         selected
-                          ? 'bg-[#EAEFF8] dark:bg-[#182438] text-[#1B3B6F] dark:text-[#7BA8F5] border-[#1B3B6F] dark:border-[#4F83E3]'
-                          : 'bg-white dark:bg-[#111419] text-[#5E626A] dark:text-[#9CA3AF] border-[#E0DDD6] dark:border-[#262B34]'
+                          ? 'bg-[#FDF3F0] dark:bg-[#2E1A15] text-[#C2593F] dark:text-[#E07A5F] border-[#C2593F] dark:border-[#D96F54]'
+                          : 'bg-white dark:bg-[#141210] text-[#57534E] dark:text-[#A8A29E] border-[#E7E5E4] dark:border-[#292524]'
                       }`}
                     >
                       {inst.name}
@@ -220,14 +223,14 @@ export function EditSessionModal({ session, onClose, onUpdated }: EditSessionMod
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-[#5E626A] dark:text-[#9CA3AF] border border-[#E0DDD6] dark:border-[#262B34] rounded-md cursor-pointer"
+            className="px-4 py-2 text-sm font-medium text-[#57534E] dark:text-[#A8A29E] border border-[#E7E5E4] dark:border-[#292524] rounded-md cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="px-4 py-2 text-sm font-medium text-white bg-[#1B3B6F] hover:bg-[#142D57] dark:bg-[#3B6FD4] dark:hover:bg-[#2E5DB8] disabled:opacity-60 rounded-md cursor-pointer"
+            className="px-4 py-2 text-sm font-medium text-white bg-[#C2593F] hover:bg-[#A84830] dark:bg-[#C2593F] dark:hover:bg-[#A84830] disabled:opacity-60 rounded-md cursor-pointer"
           >
             {submitting ? 'Saving...' : 'Save changes'}
           </button>

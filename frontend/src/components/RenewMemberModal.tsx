@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { membersApi } from '../api/endpoints';
 import { extractErrorMessage } from '../api/client';
+import { useToast } from '../context/ToastContext';
 import type { MemberResponse } from '../types/api';
 import { formatFullDate, getTodayIsoDate } from '../utils/formatters';
 import { Modal } from './Modal';
@@ -13,6 +14,7 @@ interface RenewMemberModalProps {
 }
 
 export function RenewMemberModal({ member, onClose, onRenewed }: RenewMemberModalProps) {
+  const toast = useToast();
   const [mode, setMode] = useState<'months' | 'date'>('months');
   const [monthsToAdd, setMonthsToAdd] = useState<number>(3);
   const [newExpiryDate, setNewExpiryDate] = useState<string>('');
@@ -36,6 +38,7 @@ export function RenewMemberModal({ member, onClose, onRenewed }: RenewMemberModa
     try {
       const payload = mode === 'months' ? { monthsToAdd } : { newExpiryDate };
       const updated = await membersApi.renew(member.id, payload);
+      toast.success(`Renewed ${updated.name} through ${updated.membershipExpiryDate}.`);
       onRenewed(updated);
       onClose();
     } catch (err) {
@@ -54,10 +57,10 @@ export function RenewMemberModal({ member, onClose, onRenewed }: RenewMemberModa
     >
       {member && (
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="p-3.5 rounded-md bg-[#FAF9F7] dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] flex items-center justify-between gap-3">
+          <div className="p-3.5 rounded-md bg-[#F5F2EB] dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524] flex items-center justify-between gap-3">
             <div>
-              <div className="text-xs text-[#5E626A] dark:text-[#9CA3AF]">Current expiry date</div>
-              <div className="text-sm font-medium text-[#141518] dark:text-[#F0F2F5] tabular-nums">
+              <div className="text-xs text-[#57534E] dark:text-[#A8A29E]">Current expiry date</div>
+              <div className="text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] tabular-nums">
                 {formatFullDate(member.membershipExpiryDate)}
               </div>
             </div>
@@ -70,14 +73,14 @@ export function RenewMemberModal({ member, onClose, onRenewed }: RenewMemberModa
             </div>
           )}
 
-          <div className="flex gap-2 border-b border-[#E0DDD6] dark:border-[#262B34] pb-3">
+          <div className="flex gap-2 border-b border-[#E7E5E4] dark:border-[#292524] pb-3">
             <button
               type="button"
               onClick={() => setMode('months')}
               className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                 mode === 'months'
-                  ? 'bg-[#EAEFF8] dark:bg-[#182438] text-[#1B3B6F] dark:text-[#7BA8F5] border-[#1B3B6F] dark:border-[#4F83E3]'
-                  : 'bg-white dark:bg-[#111419] text-[#5E626A] dark:text-[#9CA3AF] border-[#E0DDD6] dark:border-[#262B34] hover:text-[#141518] dark:hover:text-[#F0F2F5]'
+                  ? 'bg-[#FDF3F0] dark:bg-[#2E1A15] text-[#C2593F] dark:text-[#E07A5F] border-[#C2593F] dark:border-[#D96F54]'
+                  : 'bg-white dark:bg-[#141210] text-[#57534E] dark:text-[#A8A29E] border-[#E7E5E4] dark:border-[#292524] hover:text-[#1C1917] dark:hover:text-[#F5F5F4]'
               }`}
             >
               Add months
@@ -87,8 +90,8 @@ export function RenewMemberModal({ member, onClose, onRenewed }: RenewMemberModa
               onClick={() => setMode('date')}
               className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                 mode === 'date'
-                  ? 'bg-[#EAEFF8] dark:bg-[#182438] text-[#1B3B6F] dark:text-[#7BA8F5] border-[#1B3B6F] dark:border-[#4F83E3]'
-                  : 'bg-white dark:bg-[#111419] text-[#5E626A] dark:text-[#9CA3AF] border-[#E0DDD6] dark:border-[#262B34] hover:text-[#141518] dark:hover:text-[#F0F2F5]'
+                  ? 'bg-[#FDF3F0] dark:bg-[#2E1A15] text-[#C2593F] dark:text-[#E07A5F] border-[#C2593F] dark:border-[#D96F54]'
+                  : 'bg-white dark:bg-[#141210] text-[#57534E] dark:text-[#A8A29E] border-[#E7E5E4] dark:border-[#292524] hover:text-[#1C1917] dark:hover:text-[#F5F5F4]'
               }`}
             >
               Set specific date
@@ -97,7 +100,7 @@ export function RenewMemberModal({ member, onClose, onRenewed }: RenewMemberModa
 
           {mode === 'months' ? (
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-2">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-2">
                 Renewal duration
               </label>
               <div className="grid grid-cols-4 gap-2 mb-3">
@@ -108,8 +111,8 @@ export function RenewMemberModal({ member, onClose, onRenewed }: RenewMemberModa
                     onClick={() => setMonthsToAdd(m)}
                     className={`py-2 px-3 text-sm font-medium rounded-md border tabular-nums transition-colors cursor-pointer ${
                       monthsToAdd === m
-                        ? 'bg-[#1B3B6F] text-white border-[#1B3B6F] dark:bg-[#3B6FD4] dark:border-[#3B6FD4]'
-                        : 'bg-white dark:bg-[#111419] text-[#141518] dark:text-[#F0F2F5] border-[#E0DDD6] dark:border-[#262B34] hover:bg-[#FAF9F7] dark:hover:bg-[#1E222A]'
+                        ? 'bg-[#C2593F] text-white border-[#C2593F] dark:bg-[#C2593F] dark:border-[#C2593F]'
+                        : 'bg-white dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F5F4] border-[#E7E5E4] dark:border-[#292524] hover:bg-[#F5F2EB] dark:hover:bg-[#24201E]'
                     }`}
                   >
                     +{m} mo
@@ -122,9 +125,9 @@ export function RenewMemberModal({ member, onClose, onRenewed }: RenewMemberModa
                 max={120}
                 value={monthsToAdd}
                 onChange={(e) => setMonthsToAdd(Number(e.target.value))}
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded-md tabular-nums text-[#141518] dark:text-[#F0F2F5] focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524] rounded-md tabular-nums text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#C2593F]/20 focus:border-[#C2593F]"
               />
-              <p className="mt-1.5 text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+              <p className="mt-1.5 text-xs text-[#57534E] dark:text-[#A8A29E]">
                 Remaining days are preserved if renewed before expiry.
               </p>
             </div>
@@ -132,7 +135,7 @@ export function RenewMemberModal({ member, onClose, onRenewed }: RenewMemberModa
             <div>
               <label
                 htmlFor="renew-date"
-                className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1.5"
+                className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1.5"
               >
                 New expiry date
               </label>
@@ -142,7 +145,7 @@ export function RenewMemberModal({ member, onClose, onRenewed }: RenewMemberModa
                 required
                 value={newExpiryDate}
                 onChange={(e) => setNewExpiryDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded-md tabular-nums text-[#141518] dark:text-[#F0F2F5] focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524] rounded-md tabular-nums text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#C2593F]/20 focus:border-[#C2593F]"
               />
             </div>
           )}
@@ -151,14 +154,14 @@ export function RenewMemberModal({ member, onClose, onRenewed }: RenewMemberModa
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-[#F0F2F5] border border-[#E0DDD6] dark:border-[#262B34] rounded-md cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-[#57534E] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] border border-[#E7E5E4] dark:border-[#292524] rounded-md cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#1B3B6F] hover:bg-[#142D57] dark:bg-[#3B6FD4] dark:hover:bg-[#2E5DB8] disabled:opacity-60 rounded-md cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-white bg-[#C2593F] hover:bg-[#A84830] dark:bg-[#C2593F] dark:hover:bg-[#A84830] disabled:opacity-60 rounded-md cursor-pointer"
             >
               {submitting ? 'Renewing...' : 'Confirm renewal'}
             </button>

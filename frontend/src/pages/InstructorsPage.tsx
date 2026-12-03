@@ -171,10 +171,10 @@ export function InstructorsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-display font-bold text-[#141518] dark:text-[#F0F2F5] tracking-tight">
+          <h1 className="text-2xl font-display font-bold text-[#1C1917] dark:text-[#F5F5F4] tracking-tight">
             Instructors Directory
           </h1>
-          <p className="text-sm text-[#5E626A] dark:text-[#9CA3AF] mt-1">
+          <p className="text-sm text-[#57534E] dark:text-[#A8A29E] mt-1">
             Review studio teaching staff, upcoming primary and co-taught assignments, and jump directly to their schedule.
           </p>
         </div>
@@ -183,7 +183,7 @@ export function InstructorsPage() {
           <button
             type="button"
             onClick={loadData}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-[#141518] dark:text-[#F0F2F5] bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] hover:bg-[#FAF9F7] dark:hover:bg-[#1E222A] rounded-md cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] hover:bg-[#F5F2EB] dark:hover:bg-[#24201E] rounded-md cursor-pointer"
           >
             <RefreshCw className="w-4 h-4" />
             Refresh
@@ -193,7 +193,7 @@ export function InstructorsPage() {
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-white bg-[#1B3B6F] hover:bg-[#142D57] dark:bg-[#3B6FD4] dark:hover:bg-[#2E5DB8] rounded-md cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-white bg-[#C2593F] hover:bg-[#A84830] dark:bg-[#C2593F] dark:hover:bg-[#A84830] rounded-md cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               New Instructor
@@ -203,18 +203,18 @@ export function InstructorsPage() {
       </div>
 
       {/* Search Bar */}
-      <div className="bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex-1 relative">
-          <Search className="w-4 h-4 text-[#5E626A] dark:text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#57534E] dark:text-[#A8A29E] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search instructors by name or email..."
-            className="w-full pl-9 pr-3 py-2 text-sm bg-white dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]"
+            className="w-full pl-9 pr-3 py-2 text-sm bg-white dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524] rounded-md text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#C2593F]/20 focus:border-[#C2593F]"
           />
         </div>
-        <div className="text-xs text-[#5E626A] dark:text-[#9CA3AF] tabular-nums shrink-0">
+        <div className="text-xs text-[#57534E] dark:text-[#A8A29E] tabular-nums shrink-0">
           {filteredInstructors.length}{' '}
           {filteredInstructors.length === 1 ? 'instructor' : 'instructors'}
         </div>
@@ -244,13 +244,13 @@ export function InstructorsPage() {
           {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="h-56 bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg animate-pulse"
+              className="h-56 bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg animate-pulse"
             />
           ))}
         </div>
       ) : filteredInstructors.length === 0 ? (
-        <div className="bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-10 text-center">
-          <p className="text-sm font-medium text-[#141518] dark:text-[#F0F2F5]">
+        <div className="bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg p-10 text-center">
+          <p className="text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4]">
             No instructors match your search.
           </p>
         </div>
@@ -270,15 +270,15 @@ export function InstructorsPage() {
             return (
               <article
                 key={inst.id}
-                className="bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-5 flex flex-col justify-between gap-4"
+                className="bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg p-5 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h2 className="text-base font-display font-bold text-[#141518] dark:text-[#F0F2F5] truncate">
+                      <h2 className="text-base font-display font-bold text-[#1C1917] dark:text-[#F5F5F4] truncate">
                         {inst.name}
                       </h2>
-                      <p className="text-xs text-[#5E626A] dark:text-[#9CA3AF] truncate">
+                      <p className="text-xs text-[#57534E] dark:text-[#A8A29E] truncate">
                         {inst.email}
                       </p>
                     </div>
@@ -290,7 +290,7 @@ export function InstructorsPage() {
                   {/* Disciplines / Specialties */}
                   <div className="flex flex-wrap gap-1.5">
                     {(inst.disciplines ?? []).length === 0 ? (
-                      <span className="text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+                      <span className="text-xs text-[#57534E] dark:text-[#A8A29E]">
                         No upcoming sessions assigned
                       </span>
                     ) : (
@@ -308,31 +308,31 @@ export function InstructorsPage() {
                   </div>
 
                   {/* Upcoming Assignment Counts */}
-                  <div className="grid grid-cols-3 gap-2 p-3 rounded-md bg-[#FAF9F7] dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] text-center tabular-nums">
+                  <div className="grid grid-cols-3 gap-2 p-3 rounded-md bg-[#F5F2EB] dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524] text-center tabular-nums">
                     <div>
-                      <div className="text-base font-display font-bold text-[#141518] dark:text-[#F0F2F5]">
+                      <div className="text-base font-display font-bold text-[#1C1917] dark:text-[#F5F5F4]">
                         {inst.upcomingCount ?? 0}
                       </div>
-                      <div className="text-[11px] text-[#5E626A] dark:text-[#9CA3AF]">Upcoming</div>
+                      <div className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">Upcoming</div>
                     </div>
-                    <div className="border-x border-[#E0DDD6] dark:border-[#262B34]">
-                      <div className="text-base font-display font-bold text-[#141518] dark:text-[#F0F2F5]">
+                    <div className="border-x border-[#E7E5E4] dark:border-[#292524]">
+                      <div className="text-base font-display font-bold text-[#1C1917] dark:text-[#F5F5F4]">
                         {inst.primaryCount ?? 0}
                       </div>
-                      <div className="text-[11px] text-[#5E626A] dark:text-[#9CA3AF]">Primary</div>
+                      <div className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">Primary</div>
                     </div>
                     <div>
-                      <div className="text-base font-display font-bold text-[#141518] dark:text-[#F0F2F5]">
+                      <div className="text-base font-display font-bold text-[#1C1917] dark:text-[#F5F5F4]">
                         {inst.coTaughtCount ?? 0}
                       </div>
-                      <div className="text-[11px] text-[#5E626A] dark:text-[#9CA3AF]">Co-taught</div>
+                      <div className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">Co-taught</div>
                     </div>
                   </div>
 
                   {/* Next Session Preview */}
                   {nextSession && (
-                    <div className="text-xs text-[#5E626A] dark:text-[#9CA3AF] space-y-0.5">
-                      <div className="font-medium text-[#141518] dark:text-[#F0F2F5]">
+                    <div className="text-xs text-[#57534E] dark:text-[#A8A29E] space-y-0.5">
+                      <div className="font-medium text-[#1C1917] dark:text-[#F5F5F4]">
                         Next: {nextSession.classTitle}
                       </div>
                       <div className="tabular-nums">
@@ -343,11 +343,11 @@ export function InstructorsPage() {
                   )}
                 </div>
 
-                <div className="pt-3 border-t border-[#E0DDD6] dark:border-[#262B34]">
+                <div className="pt-3 border-t border-[#E7E5E4] dark:border-[#292524]">
                   <button
                     type="button"
                     onClick={() => navigate(`/schedule?instructorId=${inst.id}`)}
-                    className="w-full py-2 px-3 inline-flex items-center justify-center gap-2 text-xs font-medium text-[#1B3B6F] dark:text-[#7BA8F5] bg-[#EAEFF8] dark:bg-[#182438] hover:bg-[#dce5f4] dark:hover:bg-[#1F2F49] rounded-md transition-colors cursor-pointer"
+                    className="w-full py-2 px-3 inline-flex items-center justify-center gap-2 text-xs font-medium text-[#C2593F] dark:text-[#E07A5F] bg-[#FDF3F0] dark:bg-[#2E1A15] hover:bg-[#FAE7E1] dark:hover:bg-[#3A221C] rounded-md transition-colors cursor-pointer"
                   >
                     <CalendarDays className="w-3.5 h-3.5" />
                     View Schedule
@@ -376,7 +376,7 @@ export function InstructorsPage() {
           <div>
             <label
               htmlFor="instructor-full-name"
-              className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1"
+              className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1"
             >
               Full Name
             </label>
@@ -387,14 +387,14 @@ export function InstructorsPage() {
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="e.g., Maya Lin"
-              className="w-full px-3 py-2 text-sm bg-white dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524] rounded-md text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#C2593F]/20 focus:border-[#C2593F]"
             />
           </div>
 
           <div>
             <label
               htmlFor="instructor-email"
-              className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1"
+              className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1"
             >
               Work Email
             </label>
@@ -405,14 +405,14 @@ export function InstructorsPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="maya.instructor@studio.com"
-              className="w-full px-3 py-2 text-sm bg-white dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524] rounded-md text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#C2593F]/20 focus:border-[#C2593F]"
             />
           </div>
 
           <div>
             <label
               htmlFor="instructor-password"
-              className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1"
+              className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1"
             >
               Temporary Password
             </label>
@@ -424,9 +424,9 @@ export function InstructorsPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimum 6 characters"
-              className="w-full px-3 py-2 text-sm bg-white dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524] rounded-md text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#C2593F]/20 focus:border-[#C2593F]"
             />
-            <p className="mt-1 text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+            <p className="mt-1 text-xs text-[#57534E] dark:text-[#A8A29E]">
               Must be at least 6 characters. Stored securely with BCrypt hashing.
             </p>
           </div>
@@ -435,14 +435,14 @@ export function InstructorsPage() {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-[#F0F2F5] border border-[#E0DDD6] dark:border-[#262B34] rounded-md cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-[#57534E] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] border border-[#E7E5E4] dark:border-[#292524] rounded-md cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#1B3B6F] hover:bg-[#142D57] dark:bg-[#3B6FD4] dark:hover:bg-[#2E5DB8] disabled:opacity-60 rounded-md cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-white bg-[#C2593F] hover:bg-[#A84830] dark:bg-[#C2593F] dark:hover:bg-[#A84830] disabled:opacity-60 rounded-md cursor-pointer"
             >
               {submitting ? 'Creating...' : 'Create Instructor'}
             </button>

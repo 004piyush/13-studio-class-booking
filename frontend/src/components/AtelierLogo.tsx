@@ -17,7 +17,7 @@ export function AtelierLogo({
       <div
         className={`${
           compact ? 'w-7 h-7' : 'w-8 h-8'
-        } rounded-md bg-[#1B3B6F] dark:bg-[#3B6FD4] text-white flex items-center justify-center shrink-0`}
+        } rounded-md bg-[#C2593F] text-white flex items-center justify-center shrink-0`}
       >
         <svg
           viewBox="0 0 24 24"
@@ -54,14 +54,14 @@ export function AtelierLogo({
 
       <div className="min-w-0">
         <div
-          className={`font-display font-bold leading-tight tracking-tight text-[#141518] dark:text-[#F0F2F5] ${
+          className={`font-display font-bold leading-tight tracking-tight text-[#1C1917] dark:text-[#F5F5F4] ${
             compact ? 'text-sm' : 'text-[15px]'
           }`}
         >
           Atelier Studio
         </div>
         {showSubtext && (
-          <div className="text-[11px] text-[#5E626A] dark:text-[#9CA3AF]">
+          <div className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">
             Class &amp; Booking Ops
           </div>
         )}

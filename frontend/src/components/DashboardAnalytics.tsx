@@ -9,7 +9,7 @@ interface DashboardAnalyticsProps {
 const STATUS_META: Record<BookingStatus, { label: string; barClass: string }> = {
   BOOKED: {
     label: 'Booked',
-    barClass: 'bg-[#1B3B6F] dark:bg-[#4F83E3]',
+    barClass: 'bg-[#C2593F] dark:bg-[#D96F54]',
   },
   ATTENDED: {
     label: 'Attended',
@@ -21,7 +21,7 @@ const STATUS_META: Record<BookingStatus, { label: string; barClass: string }> = 
   },
   CANCELLED: {
     label: 'Cancelled',
-    barClass: 'bg-slate-400 dark:bg-slate-500',
+    barClass: 'bg-stone-400 dark:bg-stone-500',
   },
   WAITLISTED: {
     label: 'Waitlisted',
@@ -37,13 +37,13 @@ export function DashboardAnalytics({ summary, loading }: DashboardAnalyticsProps
           {[1, 2, 3, 4].map((n) => (
             <div
               key={n}
-              className="h-24 bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-4 animate-pulse"
+              className="h-24 bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg p-4 animate-pulse"
             />
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="h-56 bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-5 animate-pulse" />
-          <div className="h-56 bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-5 animate-pulse" />
+          <div className="h-56 bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg p-5 animate-pulse" />
+          <div className="h-56 bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg p-5 animate-pulse" />
         </div>
       </section>
     );
@@ -61,14 +61,14 @@ export function DashboardAnalytics({ summary, loading }: DashboardAnalyticsProps
       value: String(headline.activeMembersCount),
       subtitle: 'Valid memberships',
       icon: Users,
-      accent: 'text-[#1B3B6F] dark:text-[#7BA8F5]',
+      accent: 'text-[#C2593F] dark:text-[#E07A5F]',
     },
     {
       label: 'Sessions This Week',
       value: String(headline.sessionsThisWeekCount),
       subtitle: 'Scheduled Mon–Sun',
       icon: CalendarDays,
-      accent: 'text-[#1B3B6F] dark:text-[#7BA8F5]',
+      accent: 'text-[#C2593F] dark:text-[#E07A5F]',
     },
     {
       label: 'Attendance Rate',
@@ -95,20 +95,20 @@ export function DashboardAnalytics({ summary, loading }: DashboardAnalyticsProps
           return (
             <div
               key={card.label}
-              className="bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-4 flex items-start justify-between gap-3"
+              className="bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg p-4 flex items-start justify-between gap-3"
             >
               <div>
-                <p className="text-xs font-medium text-[#5E626A] dark:text-[#9CA3AF]">
+                <p className="text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
                   {card.label}
                 </p>
-                <p className="mt-1.5 text-2xl font-display font-bold text-[#141518] dark:text-[#F0F2F5] tabular-nums">
+                <p className="mt-1.5 text-2xl font-display font-bold text-[#1C1917] dark:text-[#F5F5F4] tabular-nums">
                   {card.value}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#5E626A] dark:text-[#9CA3AF]">
+                <p className="mt-0.5 text-[11px] text-[#57534E] dark:text-[#A8A29E]">
                   {card.subtitle}
                 </p>
               </div>
-              <div className="p-2 rounded-md bg-[#FAF9F7] dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34]">
+              <div className="p-2 rounded-md bg-[#F5F2EB] dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524]">
                 <Icon className={`w-4 h-4 ${card.accent}`} />
               </div>
             </div>
@@ -119,13 +119,13 @@ export function DashboardAnalytics({ summary, loading }: DashboardAnalyticsProps
       {/* 2. Bookings by Status & Performance by Class */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Bookings by Status */}
-        <div className="bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-5 space-y-4">
+        <div className="bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[#141518] dark:text-[#F0F2F5]">
+              <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4]">
                 Bookings by Status
               </h2>
-              <p className="text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+              <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">
                 Distribution across all {totalStatusCount} recorded bookings
               </p>
             </div>
@@ -138,14 +138,14 @@ export function DashboardAnalytics({ summary, loading }: DashboardAnalyticsProps
               return (
                 <div key={item.status} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-[#141518] dark:text-[#F0F2F5]">
+                    <span className="font-medium text-[#1C1917] dark:text-[#F5F5F4]">
                       {meta.label}
                     </span>
-                    <span className="text-[#5E626A] dark:text-[#9CA3AF] tabular-nums">
-                      <strong className="text-[#141518] dark:text-[#F0F2F5]">{item.count}</strong> ({pct}%)
+                    <span className="text-[#57534E] dark:text-[#A8A29E] tabular-nums">
+                      <strong className="text-[#1C1917] dark:text-[#F5F5F4]">{item.count}</strong> ({pct}%)
                     </span>
                   </div>
-                  <div className="w-full h-2 bg-[#ECEAE4] dark:bg-[#232830] rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-[#E7E5E4] dark:bg-[#292524] rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all ${meta.barClass}`}
                       style={{ width: `${pct}%` }}
@@ -158,18 +158,18 @@ export function DashboardAnalytics({ summary, loading }: DashboardAnalyticsProps
         </div>
 
         {/* Performance by Class */}
-        <div className="bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-5 space-y-4">
+        <div className="bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg p-5 space-y-4">
           <div>
-            <h2 className="text-sm font-semibold text-[#141518] dark:text-[#F0F2F5]">
+            <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4]">
               Performance by Class
             </h2>
-            <p className="text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+            <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">
               Booking volume and settled attendance rate per studio class
             </p>
           </div>
 
           {byClass.length === 0 ? (
-            <p className="text-xs text-[#5E626A] dark:text-[#9CA3AF] py-6 text-center">
+            <p className="text-xs text-[#57534E] dark:text-[#A8A29E] py-6 text-center">
               No studio class booking data yet.
             </p>
           ) : (
@@ -180,20 +180,20 @@ export function DashboardAnalytics({ summary, loading }: DashboardAnalyticsProps
                 return (
                   <div key={item.classId} className="space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-medium text-[#141518] dark:text-[#F0F2F5] truncate">
+                      <span className="font-medium text-[#1C1917] dark:text-[#F5F5F4] truncate">
                         {item.classTitle}
                       </span>
-                      <span className="shrink-0 text-[#5E626A] dark:text-[#9CA3AF] tabular-nums">
-                        <strong className="text-[#141518] dark:text-[#F0F2F5]">
+                      <span className="shrink-0 text-[#57534E] dark:text-[#A8A29E] tabular-nums">
+                        <strong className="text-[#1C1917] dark:text-[#F5F5F4]">
                           {item.totalBookings}
                         </strong>{' '}
                         bookings ·{' '}
                         {settled > 0 ? `${item.attendanceRate.toFixed(1)}% attended` : 'No settled yet'}
                       </span>
                     </div>
-                    <div className="w-full h-2 bg-[#ECEAE4] dark:bg-[#232830] rounded-full overflow-hidden">
+                    <div className="w-full h-2 bg-[#E7E5E4] dark:bg-[#292524] rounded-full overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[#1B3B6F] dark:bg-[#4F83E3] transition-all"
+                        className="h-full rounded-full bg-[#C2593F] dark:bg-[#D96F54] transition-all"
                         style={{ width: `${volumePct}%` }}
                       />
                     </div>
@@ -206,26 +206,26 @@ export function DashboardAnalytics({ summary, loading }: DashboardAnalyticsProps
       </div>
 
       {/* 3. 8-Week Attendance Trend Bar Chart */}
-      <div className="bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-5 space-y-4">
+      <div className="bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-[#1B3B6F] dark:text-[#7BA8F5]" />
+            <TrendingUp className="w-4 h-4 text-[#C2593F] dark:text-[#E07A5F]" />
             <div>
-              <h2 className="text-sm font-semibold text-[#141518] dark:text-[#F0F2F5]">
+              <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4]">
                 8-Week Attendance Trend
               </h2>
-              <p className="text-xs text-[#5E626A] dark:text-[#9CA3AF]">
+              <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">
                 Weekly attendance rate across the last 8 weeks (oldest to current week)
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-3 text-[11px] text-[#5E626A] dark:text-[#9CA3AF]">
+          <div className="flex items-center gap-3 text-[11px] text-[#57534E] dark:text-[#A8A29E]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-[#1B3B6F] dark:bg-[#4F83E3]" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-[#C2593F] dark:bg-[#D96F54]" />
               Attendance %
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-[#ECEAE4] dark:bg-[#232830] border border-[#E0DDD6] dark:border-[#262B34]" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-[#E7E5E4] dark:bg-[#292524] border border-[#E7E5E4] dark:border-[#292524]" />
               No settled sessions
             </span>
           </div>
@@ -241,24 +241,24 @@ export function DashboardAnalytics({ summary, loading }: DashboardAnalyticsProps
                 title={`Week of ${week.weekStart}: ${week.attendedCount} attended, ${week.noShowCount} no-show (${week.attendanceRate.toFixed(1)}%)`}
                 className="flex flex-col items-center gap-1.5 min-w-0"
               >
-                <span className="text-[11px] font-medium text-[#141518] dark:text-[#F0F2F5] tabular-nums">
+                <span className="text-[11px] font-medium text-[#1C1917] dark:text-[#F5F5F4] tabular-nums">
                   {settled > 0 ? `${Math.round(week.attendanceRate)}%` : '—'}
                 </span>
-                <div className="w-full max-w-[44px] h-28 bg-[#FAF9F7] dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded-md flex items-end p-1 overflow-hidden">
+                <div className="w-full max-w-[44px] h-28 bg-[#F5F2EB] dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524] rounded-md flex items-end p-1 overflow-hidden">
                   {settled > 0 ? (
                     <div
-                      className="w-full bg-[#1B3B6F] dark:bg-[#4F83E3] rounded-sm transition-all"
+                      className="w-full bg-[#C2593F] dark:bg-[#D96F54] rounded-sm transition-all"
                       style={{ height: `${barHeightPct}%` }}
                     />
                   ) : (
-                    <div className="w-full h-1 bg-[#ECEAE4] dark:bg-[#232830] rounded-sm" />
+                    <div className="w-full h-1 bg-[#E7E5E4] dark:bg-[#292524] rounded-sm" />
                   )}
                 </div>
                 <div className="text-center">
-                  <div className="text-[11px] font-medium text-[#5E626A] dark:text-[#9CA3AF] truncate tabular-nums">
+                  <div className="text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E] truncate tabular-nums">
                     {week.weekLabel}
                   </div>
-                  <div className="text-[10px] text-[#5E626A]/80 dark:text-[#9CA3AF]/80 tabular-nums">
+                  <div className="text-[10px] text-[#57534E]/80 dark:text-[#A8A29E]/80 tabular-nums">
                     {settled > 0 ? `${week.attendedCount}/${settled}` : '0/0'}
                   </div>
                 </div>

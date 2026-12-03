@@ -27,10 +27,12 @@ import {
   getDisciplineTone,
   getTodayIsoDate,
 } from '../utils/formatters';
+import { COMPACT_INPUT_CLASS, FORM_INPUT_CLASS } from '../utils/styles';
 import { DeleteSessionModal } from '../components/DeleteSessionModal';
 import { EditSessionModal } from '../components/EditSessionModal';
 import { Modal } from '../components/Modal';
 import { SessionRosterModal } from '../components/SessionRosterModal';
+import { TableSkeleton } from '../components/TableSkeleton';
 
 const DAYS_OF_WEEK: { value: DayOfWeek; short: string }[] = [
   { value: 'MONDAY', short: 'Mon' },
@@ -42,13 +44,13 @@ const DAYS_OF_WEEK: { value: DayOfWeek; short: string }[] = [
   { value: 'SUNDAY', short: 'Sun' },
 ];
 
-const INPUT_CLASS =
-  'w-full px-3 py-2 text-sm bg-white dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]/20 focus:border-[#1B3B6F]';
+const INPUT_CLASS = FORM_INPUT_CLASS;
 
 export function SchedulePage() {
   const { isStaff } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const todayIso = useMemo(() => getTodayIsoDate(), []);
+  const tomorrowIso = useMemo(() => addDaysIso(todayIso, 1), [todayIso]);
 
   const [sessions, setSessions] = useState<SessionResponse[]>([]);
   const [classes, setClasses] = useState<StudioClassResponse[]>([]);
@@ -101,6 +103,29 @@ export function SchedulePage() {
     classes.forEach((c) => set.add(c.discipline));
     return Array.from(set).sort();
   }, [classes]);
+
+  const groupedSessions = useMemo(() => {
+    const groups: { date: string; label: string; items: SessionResponse[] }[] = [];
+    for (const session of sessions) {
+      let group = groups[groups.length - 1];
+      if (!group || group.date !== session.sessionDate) {
+        const prefix =
+          session.sessionDate === todayIso
+            ? 'Today · '
+            : session.sessionDate === tomorrowIso
+            ? 'Tomorrow · '
+            : '';
+        group = {
+          date: session.sessionDate,
+          label: `${prefix}${formatShortDate(session.sessionDate)}`,
+          items: [],
+        };
+        groups.push(group);
+      }
+      group.items.push(session);
+    }
+    return groups;
+  }, [sessions, todayIso, tomorrowIso]);
 
   const loadReferenceData = useCallback(async () => {
     try {
@@ -293,10 +318,10 @@ export function SchedulePage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-display font-bold text-[#141518] dark:text-[#F0F2F5] tracking-tight">
+          <h1 className="text-2xl font-display font-bold text-[#1C1917] dark:text-[#F5F5F4] tracking-tight">
             Studio Schedule
           </h1>
-          <p className="text-sm text-[#5E626A] dark:text-[#9CA3AF] mt-1">
+          <p className="text-sm text-[#57534E] dark:text-[#A8A29E] mt-1">
             {isStaff
               ? 'Filter upcoming sessions, open rosters, or generate single and recurring classes.'
               : 'Browse your assigned sessions across dates and disciplines.'}
@@ -308,7 +333,7 @@ export function SchedulePage() {
             <button
               type="button"
               onClick={openRecurringModal}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-[#1B3B6F] dark:text-[#7BA8F5] bg-[#EAEFF8] dark:bg-[#182438] hover:bg-[#dce5f4] dark:hover:bg-[#1F2F49] rounded-md transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-[#C2593F] dark:text-[#E07A5F] bg-[#FDF3F0] dark:bg-[#2E1A15] hover:bg-[#FAE7E1] dark:hover:bg-[#3A221C] rounded-md transition-colors cursor-pointer"
             >
               <Repeat className="w-4 h-4" />
               Generate recurring
@@ -316,7 +341,7 @@ export function SchedulePage() {
             <button
               type="button"
               onClick={openSingleModal}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-white bg-[#1B3B6F] hover:bg-[#142D57] dark:bg-[#3B6FD4] dark:hover:bg-[#2E5DB8] rounded-md transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-white bg-[#C2593F] hover:bg-[#A84830] dark:bg-[#C2593F] dark:hover:bg-[#A84830] rounded-md transition-colors cursor-pointer"
             >
               <CalendarPlus className="w-4 h-4" />
               New session
@@ -326,16 +351,16 @@ export function SchedulePage() {
       </div>
 
       {/* Filter Bar */}
-      <section className="bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg p-4 space-y-3">
+      <section className="bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#141518] dark:text-[#F0F2F5]">
-            <Filter className="w-3.5 h-3.5 text-[#1B3B6F] dark:text-[#7BA8F5]" />
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#1C1917] dark:text-[#F5F5F4]">
+            <Filter className="w-3.5 h-3.5 text-[#C2593F] dark:text-[#E07A5F]" />
             <span>Schedule filters</span>
           </div>
           <button
             type="button"
             onClick={resetFilters}
-            className="inline-flex items-center gap-1 text-xs text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-[#F0F2F5] cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs text-[#57534E] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             Reset
@@ -344,7 +369,7 @@ export function SchedulePage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
           <div>
-            <label className="block text-[11px] font-medium text-[#5E626A] dark:text-[#9CA3AF] mb-1">
+            <label className="block text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E] mb-1">
               Exact date
             </label>
             <input
@@ -357,12 +382,12 @@ export function SchedulePage() {
                   setTo('');
                 }
               }}
-              className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] tabular-nums focus:outline-none focus:border-[#1B3B6F]"
+              className={`${COMPACT_INPUT_CLASS} tabular-nums`}
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-[#5E626A] dark:text-[#9CA3AF] mb-1">
+            <label className="block text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E] mb-1">
               From date
             </label>
             <input
@@ -370,12 +395,12 @@ export function SchedulePage() {
               value={from}
               disabled={Boolean(date)}
               onChange={(e) => setFrom(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] tabular-nums disabled:bg-[#F5F4F0] dark:disabled:bg-[#0D0F12] disabled:opacity-60 focus:outline-none focus:border-[#1B3B6F]"
+              className={`${COMPACT_INPUT_CLASS} tabular-nums disabled:bg-[#FAF9F6] dark:disabled:bg-[#0C0A09] disabled:opacity-60`}
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-[#5E626A] dark:text-[#9CA3AF] mb-1">
+            <label className="block text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E] mb-1">
               To date
             </label>
             <input
@@ -383,18 +408,18 @@ export function SchedulePage() {
               value={to}
               disabled={Boolean(date)}
               onChange={(e) => setTo(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] tabular-nums disabled:bg-[#F5F4F0] dark:disabled:bg-[#0D0F12] disabled:opacity-60 focus:outline-none focus:border-[#1B3B6F]"
+              className={`${COMPACT_INPUT_CLASS} tabular-nums disabled:bg-[#FAF9F6] dark:disabled:bg-[#0C0A09] disabled:opacity-60`}
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-[#5E626A] dark:text-[#9CA3AF] mb-1">
+            <label className="block text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E] mb-1">
               Discipline
             </label>
             <select
               value={discipline}
               onChange={(e) => setDiscipline(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-sm border border-[#E0DDD6] dark:border-[#262B34] rounded-md bg-white dark:bg-[#111419] text-[#141518] dark:text-[#F0F2F5] focus:outline-none focus:border-[#1B3B6F]"
+              className={COMPACT_INPUT_CLASS}
             >
               <option value="">All disciplines</option>
               {disciplines.map((d) => (
@@ -407,7 +432,7 @@ export function SchedulePage() {
 
           {isStaff && (
             <div>
-              <label className="block text-[11px] font-medium text-[#5E626A] dark:text-[#9CA3AF] mb-1">
+              <label className="block text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E] mb-1">
                 Instructor
               </label>
               <select
@@ -421,7 +446,7 @@ export function SchedulePage() {
                     setSearchParams({}, { replace: true });
                   }
                 }}
-                className="w-full px-2.5 py-1.5 text-sm border border-[#E0DDD6] dark:border-[#262B34] rounded-md bg-white dark:bg-[#111419] text-[#141518] dark:text-[#F0F2F5] focus:outline-none focus:border-[#1B3B6F]"
+                className={COMPACT_INPUT_CLASS}
               >
                 <option value="">All instructors</option>
                 {instructors.map((inst) => (
@@ -434,12 +459,12 @@ export function SchedulePage() {
           )}
 
           <div className="flex items-end pb-1">
-            <label className="inline-flex items-center gap-2 text-sm text-[#141518] dark:text-[#F0F2F5] cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-sm text-[#1C1917] dark:text-[#F5F5F4] cursor-pointer">
               <input
                 type="checkbox"
                 checked={onlyAvailable}
                 onChange={(e) => setOnlyAvailable(e.target.checked)}
-                className="rounded border-[#E0DDD6] dark:border-[#262B34] text-[#1B3B6F] focus:ring-[#1B3B6F]"
+                className="rounded border-[#E7E5E4] dark:border-[#292524] text-[#C2593F] focus:ring-[#C2593F]"
               />
               <span>Open spots only</span>
             </label>
@@ -454,17 +479,15 @@ export function SchedulePage() {
       )}
 
       {/* Sessions Table */}
-      <div className="bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-lg overflow-hidden">
+      <div className="bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-lg overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-sm text-[#5E626A] dark:text-[#9CA3AF]">
-            Loading schedule...
-          </div>
+          <TableSkeleton columns={6} rows={6} />
         ) : sessions.length === 0 ? (
           <div className="p-10 text-center">
-            <p className="text-sm font-medium text-[#141518] dark:text-[#F0F2F5]">
+            <p className="text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4]">
               No sessions match these filters.
             </p>
-            <p className="text-xs text-[#5E626A] dark:text-[#9CA3AF] mt-1">
+            <p className="text-xs text-[#57534E] dark:text-[#A8A29E] mt-1">
               Clear or adjust your filters to view other scheduled classes.
             </p>
           </div>
@@ -472,8 +495,8 @@ export function SchedulePage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E0DDD6] dark:border-[#262B34] bg-[#FAF9F7] dark:bg-[#111419] text-xs font-medium text-[#5E626A] dark:text-[#9CA3AF]">
-                  <th className="py-3 px-4">Date &amp; Time</th>
+                <tr className="border-b border-[#E7E5E4] dark:border-[#292524] bg-[#F5F2EB] dark:bg-[#141210] text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
+                  <th className="py-3 px-4">Time</th>
                   <th className="py-3 px-4">Class</th>
                   <th className="py-3 px-4">Room</th>
                   <th className="py-3 px-4">Instructors</th>
@@ -481,96 +504,113 @@ export function SchedulePage() {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E0DDD6] dark:divide-[#262B34] text-sm">
-                {sessions.map((s) => {
-                  const isFull = s.bookedCount >= s.capacity;
-                  return (
-                    <tr
-                      key={s.id}
-                      className="hover:bg-[#FAF9F7]/70 dark:hover:bg-[#1B1F26]/70"
-                    >
-                      <td className="py-3.5 px-4 whitespace-nowrap tabular-nums">
-                        <div className="font-medium text-[#141518] dark:text-[#F0F2F5]">
-                          {formatShortDate(s.sessionDate)}
-                        </div>
-                        <div className="text-xs text-[#5E626A] dark:text-[#9CA3AF]">
-                          {formatTime(s.startTime)} – {formatTime(s.endTime)}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="font-medium text-[#141518] dark:text-[#F0F2F5]">
-                          {s.classTitle}
-                        </div>
-                        <span
-                          className={`mt-1 inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded border ${getDisciplineTone(
-                            s.discipline
-                          )}`}
-                        >
-                          {s.discipline}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-[#5E626A] dark:text-[#9CA3AF] whitespace-nowrap">
-                        {s.room}
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-[#141518] dark:text-[#F0F2F5]">
-                        <div>{s.primaryInstructor.name}</div>
-                        {s.coInstructors.length > 0 && (
-                          <div className="text-[#5E626A] dark:text-[#9CA3AF]">
-                            + {s.coInstructors.map((c) => c.name).join(', ')}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap tabular-nums">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded border ${
-                            isFull
-                              ? 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
-                              : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                          }`}
-                        >
-                          {s.bookedCount} / {s.capacity}
-                        </span>
-                        {s.waitlistedCount > 0 && (
-                          <span className="ml-1.5 inline-flex items-center px-2 py-0.5 text-xs font-medium rounded border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
-                            +{s.waitlistedCount} WL
+              <tbody className="divide-y divide-[#E7E5E4] dark:divide-[#292524] text-sm">
+                {groupedSessions.map((group) => (
+                  <React.Fragment key={group.date}>
+                    <tr className="bg-[#FAF9F6] dark:bg-[#141210]/80 border-b border-[#E7E5E4] dark:border-[#292524]">
+                      <td
+                        colSpan={6}
+                        className="py-2 px-4 text-xs font-semibold text-[#1C1917] dark:text-[#F5F5F4] tabular-nums"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span>{group.label}</span>
+                          <span className="text-[11px] font-normal text-[#57534E] dark:text-[#A8A29E]">
+                            {group.items.length} session{group.items.length === 1 ? '' : 's'}
                           </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setActiveSession(s)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1B3B6F] dark:text-[#7BA8F5] bg-[#EAEFF8] dark:bg-[#182438] hover:bg-[#dce5f4] dark:hover:bg-[#1F2F49] rounded-md cursor-pointer"
-                          >
-                            <Users className="w-3.5 h-3.5" />
-                            Roster
-                          </button>
-                          {isStaff && (
-                            <>
-                              <button
-                                type="button"
-                                title="Edit session"
-                                onClick={() => setEditingSession(s)}
-                                className="p-1.5 text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#1B3B6F] dark:hover:text-[#7BA8F5] hover:bg-[#FAF9F7] dark:hover:bg-[#1E222A] border border-[#E0DDD6] dark:border-[#262B34] rounded-md cursor-pointer"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Delete session"
-                                onClick={() => setDeletingSession(s)}
-                                className="p-1.5 text-[#5E626A] dark:text-[#9CA3AF] hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-[#E0DDD6] dark:border-[#262B34] rounded-md cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </>
-                          )}
                         </div>
                       </td>
                     </tr>
-                  );
-                })}
+                    {group.items.map((s) => {
+                      const isFull = s.bookedCount >= s.capacity;
+                      return (
+                        <tr
+                          key={s.id}
+                          className="hover:bg-[#F5F2EB]/70 dark:hover:bg-[#24201E]/70"
+                        >
+                          <td className="py-3.5 px-4 whitespace-nowrap tabular-nums">
+                            <div className="font-medium text-[#1C1917] dark:text-[#F5F5F4]">
+                              {formatTime(s.startTime)} – {formatTime(s.endTime)}
+                            </div>
+                            <div className="text-xs text-[#57534E] dark:text-[#A8A29E]">
+                              {s.durationMinutes} min
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="font-medium text-[#1C1917] dark:text-[#F5F5F4]">
+                              {s.classTitle}
+                            </div>
+                            <span
+                              className={`mt-1 inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded border ${getDisciplineTone(
+                                s.discipline
+                              )}`}
+                            >
+                              {s.discipline}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-xs text-[#57534E] dark:text-[#A8A29E] whitespace-nowrap">
+                            {s.room}
+                          </td>
+                          <td className="py-3.5 px-4 text-xs text-[#1C1917] dark:text-[#F5F5F4]">
+                            <div>{s.primaryInstructor.name}</div>
+                            {s.coInstructors.length > 0 && (
+                              <div className="text-[#57534E] dark:text-[#A8A29E]">
+                                + {s.coInstructors.map((c) => c.name).join(', ')}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap tabular-nums">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded border ${
+                                isFull
+                                  ? 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+                                  : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                              }`}
+                            >
+                              {s.bookedCount} / {s.capacity}
+                            </span>
+                            {s.waitlistedCount > 0 && (
+                              <span className="ml-1.5 inline-flex items-center px-2 py-0.5 text-xs font-medium rounded border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
+                                +{s.waitlistedCount} WL
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setActiveSession(s)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#C2593F] dark:text-[#E07A5F] bg-[#FDF3F0] dark:bg-[#2E1A15] hover:bg-[#FAE7E1] dark:hover:bg-[#3A221C] rounded-md cursor-pointer"
+                              >
+                                <Users className="w-3.5 h-3.5" />
+                                Roster
+                              </button>
+                              {isStaff && (
+                                <>
+                                  <button
+                                    type="button"
+                                    title="Edit session"
+                                    onClick={() => setEditingSession(s)}
+                                    className="p-1.5 text-[#57534E] dark:text-[#A8A29E] hover:text-[#C2593F] dark:hover:text-[#E07A5F] hover:bg-[#F5F2EB] dark:hover:bg-[#24201E] border border-[#E7E5E4] dark:border-[#292524] rounded-md cursor-pointer"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title="Delete session"
+                                    onClick={() => setDeletingSession(s)}
+                                    className="p-1.5 text-[#57534E] dark:text-[#A8A29E] hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-[#E7E5E4] dark:border-[#292524] rounded-md cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </React.Fragment>
+                ))}
               </tbody>
             </table>
           </div>
@@ -592,7 +632,7 @@ export function SchedulePage() {
           )}
 
           <div>
-            <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+            <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
               Studio class
             </label>
             <select
@@ -612,7 +652,7 @@ export function SchedulePage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
                 Date
               </label>
               <input
@@ -624,7 +664,7 @@ export function SchedulePage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
                 Start time
               </label>
               <input
@@ -639,7 +679,7 @@ export function SchedulePage() {
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
                 Duration (min)
               </label>
               <input
@@ -652,7 +692,7 @@ export function SchedulePage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
                 Capacity
               </label>
               <input
@@ -665,7 +705,7 @@ export function SchedulePage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
                 Room
               </label>
               <input
@@ -679,7 +719,7 @@ export function SchedulePage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+            <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
               Primary instructor
             </label>
             <select
@@ -699,7 +739,7 @@ export function SchedulePage() {
 
           {instructors.length > 1 && (
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1.5">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1.5">
                 Co-instructors (optional)
               </label>
               <div className="flex flex-wrap gap-2">
@@ -714,8 +754,8 @@ export function SchedulePage() {
                         onClick={() => toggleCoInstructor(i.id, setSingleCoIds)}
                         className={`px-2.5 py-1 text-xs rounded border cursor-pointer ${
                           checked
-                            ? 'bg-[#EAEFF8] dark:bg-[#182438] text-[#1B3B6F] dark:text-[#7BA8F5] border-[#1B3B6F] dark:border-[#4F83E3]'
-                            : 'bg-white dark:bg-[#111419] text-[#5E626A] dark:text-[#9CA3AF] border-[#E0DDD6] dark:border-[#262B34]'
+                            ? 'bg-[#FDF3F0] dark:bg-[#2E1A15] text-[#C2593F] dark:text-[#E07A5F] border-[#C2593F] dark:border-[#D96F54]'
+                            : 'bg-white dark:bg-[#141210] text-[#57534E] dark:text-[#A8A29E] border-[#E7E5E4] dark:border-[#292524]'
                         }`}
                       >
                         {i.name}
@@ -730,14 +770,14 @@ export function SchedulePage() {
             <button
               type="button"
               onClick={() => setSingleModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-[#5E626A] dark:text-[#9CA3AF] border border-[#E0DDD6] dark:border-[#262B34] rounded-md cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-[#57534E] dark:text-[#A8A29E] border border-[#E7E5E4] dark:border-[#292524] rounded-md cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={singleSubmitting}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#1B3B6F] hover:bg-[#142D57] dark:bg-[#3B6FD4] dark:hover:bg-[#2E5DB8] disabled:opacity-60 rounded-md cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-white bg-[#C2593F] hover:bg-[#A84830] dark:bg-[#C2593F] dark:hover:bg-[#A84830] disabled:opacity-60 rounded-md cursor-pointer"
             >
               {singleSubmitting ? 'Scheduling...' : 'Create session'}
             </button>
@@ -761,9 +801,9 @@ export function SchedulePage() {
           )}
 
           {recResult && (
-            <div className="p-4 rounded-lg bg-[#FAF9F7] dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] space-y-2.5">
+            <div className="p-4 rounded-lg bg-[#F5F2EB] dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524] space-y-2.5">
               <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
-                <span className="text-[#1B3B6F] dark:text-[#7BA8F5]">
+                <span className="text-[#C2593F] dark:text-[#E07A5F]">
                   Created: {recResult.createdCount} session{recResult.createdCount === 1 ? '' : 's'}
                 </span>
                 <span className="text-amber-800 dark:text-amber-300">
@@ -772,19 +812,19 @@ export function SchedulePage() {
               </div>
               {recResult.skippedDates.length > 0 && (
                 <div className="space-y-1">
-                  <div className="text-xs font-medium text-[#5E626A] dark:text-[#9CA3AF]">
+                  <div className="text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
                     Skipped date details:
                   </div>
-                  <ul className="max-h-32 overflow-y-auto divide-y divide-[#E0DDD6] dark:divide-[#262B34] border border-[#E0DDD6] dark:border-[#262B34] rounded-md bg-white dark:bg-[#15181D] text-xs">
+                  <ul className="max-h-32 overflow-y-auto divide-y divide-[#E7E5E4] dark:divide-[#292524] border border-[#E7E5E4] dark:border-[#292524] rounded-md bg-white dark:bg-[#1C1917] text-xs">
                     {recResult.skippedDates.map((entry) => (
                       <li
                         key={`${entry.date}-${entry.reason}`}
                         className="px-3 py-1.5 flex items-center justify-between gap-2"
                       >
-                        <span className="font-medium text-[#141518] dark:text-[#F0F2F5] tabular-nums">
+                        <span className="font-medium text-[#1C1917] dark:text-[#F5F5F4] tabular-nums">
                           {entry.date}
                         </span>
-                        <span className="text-[#5E626A] dark:text-[#9CA3AF]">{entry.reason}</span>
+                        <span className="text-[#57534E] dark:text-[#A8A29E]">{entry.reason}</span>
                       </li>
                     ))}
                   </ul>
@@ -795,7 +835,7 @@ export function SchedulePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
                 Studio class
               </label>
               <select
@@ -813,7 +853,7 @@ export function SchedulePage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
                 Room
               </label>
               <input
@@ -828,7 +868,7 @@ export function SchedulePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
                 Start date
               </label>
               <input
@@ -840,7 +880,7 @@ export function SchedulePage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
                 End date
               </label>
               <input
@@ -852,7 +892,7 @@ export function SchedulePage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
                 Start time
               </label>
               <input
@@ -866,7 +906,7 @@ export function SchedulePage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1.5">
+            <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1.5">
               Days of week
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -879,8 +919,8 @@ export function SchedulePage() {
                     onClick={() => toggleDay(d.value)}
                     className={`px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer ${
                       selected
-                        ? 'bg-[#1B3B6F] text-white border-[#1B3B6F] dark:bg-[#3B6FD4] dark:border-[#3B6FD4]'
-                        : 'bg-white dark:bg-[#111419] text-[#5E626A] dark:text-[#9CA3AF] border-[#E0DDD6] dark:border-[#262B34]'
+                        ? 'bg-[#C2593F] text-white border-[#C2593F] dark:bg-[#C2593F] dark:border-[#C2593F]'
+                        : 'bg-white dark:bg-[#141210] text-[#57534E] dark:text-[#A8A29E] border-[#E7E5E4] dark:border-[#292524]'
                     }`}
                   >
                     {d.short}
@@ -892,7 +932,7 @@ export function SchedulePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
                 Duration (min)
               </label>
               <input
@@ -905,7 +945,7 @@ export function SchedulePage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
                 Capacity
               </label>
               <input
@@ -918,7 +958,7 @@ export function SchedulePage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
                 Primary instructor
               </label>
               <select
@@ -939,7 +979,7 @@ export function SchedulePage() {
 
           {instructors.length > 1 && (
             <div>
-              <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1.5">
+              <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1.5">
                 Co-instructors (optional)
               </label>
               <div className="flex flex-wrap gap-2">
@@ -954,8 +994,8 @@ export function SchedulePage() {
                         onClick={() => toggleCoInstructor(i.id, setRecCoIds)}
                         className={`px-2.5 py-1 text-xs rounded border cursor-pointer ${
                           checked
-                            ? 'bg-[#EAEFF8] dark:bg-[#182438] text-[#1B3B6F] dark:text-[#7BA8F5] border-[#1B3B6F] dark:border-[#4F83E3]'
-                            : 'bg-white dark:bg-[#111419] text-[#5E626A] dark:text-[#9CA3AF] border-[#E0DDD6] dark:border-[#262B34]'
+                            ? 'bg-[#FDF3F0] dark:bg-[#2E1A15] text-[#C2593F] dark:text-[#E07A5F] border-[#C2593F] dark:border-[#D96F54]'
+                            : 'bg-white dark:bg-[#141210] text-[#57534E] dark:text-[#A8A29E] border-[#E7E5E4] dark:border-[#292524]'
                         }`}
                       >
                         {i.name}
@@ -967,7 +1007,7 @@ export function SchedulePage() {
           )}
 
           <div>
-            <label className="block text-sm font-medium text-[#141518] dark:text-[#F0F2F5] mb-1">
+            <label className="block text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] mb-1">
               Holiday / closure skip dates (optional)
             </label>
             <div className="flex gap-2">
@@ -975,12 +1015,12 @@ export function SchedulePage() {
                 type="date"
                 value={recSkipDateInput}
                 onChange={(e) => setRecSkipDateInput(e.target.value)}
-                className="px-3 py-1.5 text-sm bg-white dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#141518] dark:text-[#F0F2F5] tabular-nums"
+                className="px-3 py-1.5 text-sm bg-white dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524] rounded-md text-[#1C1917] dark:text-[#F5F5F4] tabular-nums"
               />
               <button
                 type="button"
                 onClick={addSkipDate}
-                className="px-3 py-1.5 text-xs font-medium border border-[#E0DDD6] dark:border-[#262B34] rounded-md hover:bg-[#FAF9F7] dark:hover:bg-[#1E222A] cursor-pointer"
+                className="px-3 py-1.5 text-xs font-medium border border-[#E7E5E4] dark:border-[#292524] rounded-md hover:bg-[#F5F2EB] dark:hover:bg-[#24201E] cursor-pointer"
               >
                 Add skip date
               </button>
@@ -990,13 +1030,13 @@ export function SchedulePage() {
                 {recSkipDates.map((d) => (
                   <span
                     key={d}
-                    className="inline-flex items-center gap-1.5 px-2 py-0.5 text-xs bg-[#F5F4F0] dark:bg-[#111419] border border-[#E0DDD6] dark:border-[#262B34] rounded tabular-nums"
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 text-xs bg-[#FAF9F6] dark:bg-[#141210] border border-[#E7E5E4] dark:border-[#292524] rounded tabular-nums"
                   >
                     {d}
                     <button
                       type="button"
                       onClick={() => setRecSkipDates((prev) => prev.filter((x) => x !== d))}
-                      className="text-[#5E626A] dark:text-[#9CA3AF] hover:text-rose-700 dark:hover:text-rose-400 cursor-pointer"
+                      className="text-[#57534E] dark:text-[#A8A29E] hover:text-rose-700 dark:hover:text-rose-400 cursor-pointer"
                     >
                       ×
                     </button>
@@ -1010,14 +1050,14 @@ export function SchedulePage() {
             <button
               type="button"
               onClick={() => setRecurringModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-[#5E626A] dark:text-[#9CA3AF] border border-[#E0DDD6] dark:border-[#262B34] rounded-md cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-[#57534E] dark:text-[#A8A29E] border border-[#E7E5E4] dark:border-[#292524] rounded-md cursor-pointer"
             >
               Close
             </button>
             <button
               type="submit"
               disabled={recSubmitting}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#1B3B6F] hover:bg-[#142D57] dark:bg-[#3B6FD4] dark:hover:bg-[#2E5DB8] disabled:opacity-60 rounded-md cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-white bg-[#C2593F] hover:bg-[#A84830] dark:bg-[#C2593F] dark:hover:bg-[#A84830] disabled:opacity-60 rounded-md cursor-pointer"
             >
               {recSubmitting ? 'Generating...' : 'Generate sessions'}
             </button>

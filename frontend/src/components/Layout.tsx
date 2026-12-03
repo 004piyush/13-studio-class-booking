@@ -61,8 +61,8 @@ export function Layout() {
             className={({ isActive }) =>
               `flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                 isActive
-                  ? 'bg-[#EAEFF8] dark:bg-[#182438] text-[#1B3B6F] dark:text-[#7BA8F5]'
-                  : 'text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-[#F0F2F5] hover:bg-[#F5F4F0] dark:hover:bg-[#1E222A]'
+                  ? 'bg-[#FDF3F0] dark:bg-[#2E1A15] text-[#C2593F] dark:text-[#E07A5F]'
+                  : 'text-[#57534E] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] hover:bg-[#FAF9F6] dark:hover:bg-[#24201E]'
               }`
             }
           >
@@ -75,10 +75,10 @@ export function Layout() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F5F4F0] dark:bg-[#0D0F12] text-[#141518] dark:text-[#F0F2F5]">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#FAF9F6] dark:bg-[#0C0A09] text-[#1C1917] dark:text-[#F5F5F4]">
       {/* Desktop Left Rail */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-white dark:bg-[#15181D] border-r border-[#E0DDD6] dark:border-[#262B34] lg:sticky lg:top-0 lg:h-screen">
-        <div className="px-5 py-5 border-b border-[#E0DDD6] dark:border-[#262B34]">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-white dark:bg-[#1C1917] border-r border-[#E7E5E4] dark:border-[#292524] lg:sticky lg:top-0 lg:h-screen">
+        <div className="px-5 py-5 border-b border-[#E7E5E4] dark:border-[#292524]">
           <Link to="/dashboard">
             <AtelierLogo showSubtext />
           </Link>
@@ -86,18 +86,18 @@ export function Layout() {
 
         <div className="flex-1 px-3 py-4 overflow-y-auto">{renderNavLinks()}</div>
 
-        <div className="p-4 border-t border-[#E0DDD6] dark:border-[#262B34] bg-[#FAF9F7] dark:bg-[#111419] space-y-3">
+        <div className="p-4 border-t border-[#E7E5E4] dark:border-[#292524] bg-[#F5F2EB] dark:bg-[#141210] space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-[#141518] dark:text-[#F0F2F5] truncate">
+              <p className="text-sm font-medium text-[#1C1917] dark:text-[#F5F5F4] truncate">
                 {user?.name}
               </p>
-              <p className="text-xs text-[#5E626A] dark:text-[#9CA3AF] truncate">{user?.email}</p>
+              <p className="text-xs text-[#57534E] dark:text-[#A8A29E] truncate">{user?.email}</p>
             </div>
             <span
               className={`shrink-0 px-2 py-0.5 text-[11px] font-medium rounded border ${
                 isStaff
-                  ? 'bg-[#EAEFF8] text-[#1B3B6F] border-[#C8D6EE] dark:bg-[#182438] dark:text-[#7BA8F5] dark:border-[#2A3F63]'
+                  ? 'bg-[#FDF3F0] text-[#C2593F] border-[#F0D5CC] dark:bg-[#2E1A15] dark:text-[#E07A5F] dark:border-[#4D2B22]'
                   : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
               }`}
             >
@@ -109,7 +109,7 @@ export function Layout() {
             <button
               type="button"
               onClick={handleLogout}
-              className="flex-1 flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-[#F0F2F5] bg-white dark:bg-[#15181D] border border-[#E0DDD6] dark:border-[#262B34] rounded-md hover:bg-[#FAF9F7] dark:hover:bg-[#1E222A] transition-colors cursor-pointer"
+              className="flex-1 flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-[#57534E] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-md hover:bg-[#F5F2EB] dark:hover:bg-[#24201E] transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               Sign out
@@ -120,7 +120,7 @@ export function Layout() {
       </aside>
 
       {/* Mobile Top Bar */}
-      <header className="lg:hidden sticky top-0 z-30 bg-white dark:bg-[#15181D] border-b border-[#E0DDD6] dark:border-[#262B34] px-4 py-3 flex items-center justify-between">
+      <header className="lg:hidden sticky top-0 z-30 bg-white dark:bg-[#1C1917] border-b border-[#E7E5E4] dark:border-[#292524] px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <Link to="/dashboard">
             <AtelierLogo compact />
@@ -128,7 +128,7 @@ export function Layout() {
           <span
             className={`px-1.5 py-0.5 text-[11px] font-medium rounded border ${
               isStaff
-                ? 'bg-[#EAEFF8] text-[#1B3B6F] border-[#C8D6EE] dark:bg-[#182438] dark:text-[#7BA8F5] dark:border-[#2A3F63]'
+                ? 'bg-[#FDF3F0] text-[#C2593F] border-[#F0D5CC] dark:bg-[#2E1A15] dark:text-[#E07A5F] dark:border-[#4D2B22]'
                 : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
             }`}
           >
@@ -141,7 +141,7 @@ export function Layout() {
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label="Toggle navigation menu"
-            className="p-2 rounded-md text-[#5E626A] dark:text-[#9CA3AF] hover:bg-[#F5F4F0] dark:hover:bg-[#1E222A]"
+            className="p-2 rounded-md text-[#57534E] dark:text-[#A8A29E] hover:bg-[#FAF9F6] dark:hover:bg-[#24201E]"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -149,17 +149,17 @@ export function Layout() {
       </header>
 
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-white dark:bg-[#15181D] border-b border-[#E0DDD6] dark:border-[#262B34] px-4 py-3 space-y-3">
+        <div className="lg:hidden bg-white dark:bg-[#1C1917] border-b border-[#E7E5E4] dark:border-[#292524] px-4 py-3 space-y-3">
           {renderNavLinks(() => setMobileMenuOpen(false))}
-          <div className="pt-3 border-t border-[#E0DDD6] dark:border-[#262B34] flex items-center justify-between">
+          <div className="pt-3 border-t border-[#E7E5E4] dark:border-[#292524] flex items-center justify-between">
             <div className="text-xs">
-              <div className="font-medium text-[#141518] dark:text-[#F0F2F5]">{user?.name}</div>
-              <div className="text-[#5E626A] dark:text-[#9CA3AF]">{user?.email}</div>
+              <div className="font-medium text-[#1C1917] dark:text-[#F5F5F4]">{user?.name}</div>
+              <div className="text-[#57534E] dark:text-[#A8A29E]">{user?.email}</div>
             </div>
             <button
               type="button"
               onClick={handleLogout}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#E0DDD6] dark:border-[#262B34] rounded-md text-[#5E626A] dark:text-[#9CA3AF]"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#E7E5E4] dark:border-[#292524] rounded-md text-[#57534E] dark:text-[#A8A29E]"
             >
               <LogOut className="w-3.5 h-3.5" />
               Sign out

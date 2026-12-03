@@ -4,15 +4,16 @@
 
 @theme {
   --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: "Newsreader", Georgia, ui-serif, serif;
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --color-canvas: #F5F4F0;
+  --color-canvas: #FAF9F6;
   --color-surface: #FFFFFF;
-  --color-ink: #141518;
-  --color-ink-muted: #5E626A;
-  --color-line: #E0DDD6;
-  --color-studio: #1B3B6F;
-  --color-studio-hover: #142D57;
-  --color-studio-soft: #EAEFF8;
+  --color-ink: #1C1917;
+  --color-ink-muted: #57534E;
+  --color-line: #E7E5E4;
+  --color-studio: #C2593F;
+  --color-studio-hover: #A84830;
+  --color-studio-soft: #FDF3F0;
 }
 
 @layer base {
@@ -27,18 +28,22 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #F5F4F0;
-    color: #141518;
+    background-color: #FAF9F6;
+    color: #1C1917;
   }
 
   html.dark body {
-    background-color: #0D0F12;
-    color: #F0F2F5;
+    background-color: #0C0A09;
+    color: #F5F5F4;
   }
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
 }
 
 .tabular-nums {

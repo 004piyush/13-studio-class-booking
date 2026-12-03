@@ -11,7 +11,7 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
 
   if (isInitializing) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F5F4F0] dark:bg-[#0D0F12] text-[#5E626A] dark:text-[#9CA3AF] text-sm">
+      <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] dark:bg-[#0C0A09] text-[#57534E] dark:text-[#A8A29E] text-sm">
         Loading studio workspace...
       </div>
     );

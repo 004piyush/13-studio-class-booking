@@ -15,7 +15,7 @@ export function ThemeToggle({ compact = false, className = '' }: ThemeToggleProp
       onClick={toggleTheme}
       aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
       title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-md border border-[#E0DDD6] dark:border-[#262B34] bg-white dark:bg-[#15181D] text-[#5E626A] dark:text-[#9CA3AF] hover:text-[#141518] dark:hover:text-[#F0F2F5] hover:bg-[#FAF9F7] dark:hover:bg-[#1E222A] transition-colors cursor-pointer ${
+      className={`inline-flex items-center justify-center gap-1.5 rounded-md border border-[#E7E5E4] dark:border-[#292524] bg-white dark:bg-[#1C1917] text-[#57534E] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] hover:bg-[#F5F2EB] dark:hover:bg-[#24201E] transition-colors cursor-pointer ${
         compact ? 'p-2' : 'px-3 py-1.5 text-xs font-medium'
       } ${className}`}
     >
