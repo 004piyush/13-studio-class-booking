@@ -24,13 +24,15 @@ import java.util.List;
 public class MemberService {
 
     private final MemberRepository memberRepository;
+    private final StudioClockService studioClockService;
 
-    public MemberService(MemberRepository memberRepository) {
+    public MemberService(MemberRepository memberRepository, StudioClockService studioClockService) {
         this.memberRepository = memberRepository;
+        this.studioClockService = studioClockService;
     }
 
     public List<MemberResponse> getMembers(String search, MembershipStatus status) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = studioClockService.today();
         LocalDate threshold = today.plusDays(MemberResponse.EXPIRING_WINDOW_DAYS);
 
         Specification<Member> spec = MemberSpecifications.withFilters(search, status, today, threshold);
@@ -43,12 +45,12 @@ public class MemberService {
 
     public MemberResponse getMemberById(Long id) {
         Member member = findMemberOrThrow(id);
-        return MemberResponse.fromEntity(member);
+        return MemberResponse.fromEntity(member, studioClockService.today());
     }
 
     @Transactional
     public MemberResponse createMember(CreateMemberRequest request) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = studioClockService.today();
         String normalizedEmail = request.email().trim().toLowerCase();
 
         if (memberRepository.existsByEmailIgnoreCase(normalizedEmail)) {
@@ -78,7 +80,7 @@ public class MemberService {
 
     @Transactional
     public MemberResponse updateMember(Long id, UpdateMemberRequest request) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = studioClockService.today();
         Member member = findMemberOrThrow(id);
         String normalizedEmail = request.email().trim().toLowerCase();
 
@@ -122,7 +124,7 @@ public class MemberService {
             );
         }
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = studioClockService.today();
         Member member = findMemberOrThrow(id);
         LocalDate targetExpiry;
 
@@ -158,7 +160,7 @@ public class MemberService {
     }
 
     public List<MemberResponse> getExpiringAlerts() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = studioClockService.today();
         LocalDate threshold = today.plusDays(MemberResponse.EXPIRING_WINDOW_DAYS);
 
         return memberRepository.findExpiringMembersWithActiveAlerts(today, threshold).stream()
@@ -172,7 +174,7 @@ public class MemberService {
         // Bind dismissal to the current expiry date rather than a mutable boolean flag
         member.setDismissedForExpiryDate(member.getMembershipExpiryDate());
         Member saved = memberRepository.save(member);
-        return MemberResponse.fromEntity(saved);
+        return MemberResponse.fromEntity(saved, studioClockService.today());
     }
 
     private Member findMemberOrThrow(Long id) {

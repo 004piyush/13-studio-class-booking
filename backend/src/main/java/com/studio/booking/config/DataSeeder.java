@@ -2,6 +2,7 @@ package com.studio.booking.config;
 
 import com.studio.booking.entity.*;
 import com.studio.booking.repository.*;
+import com.studio.booking.service.StudioClockService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -27,6 +28,7 @@ public class DataSeeder implements CommandLineRunner {
     private final BookingRepository bookingRepository;
     private final BookingHistoryRepository bookingHistoryRepository;
     private final PasswordEncoder passwordEncoder;
+    private final StudioClockService studioClockService;
 
     public DataSeeder(
             UserRepository userRepository,
@@ -35,7 +37,8 @@ public class DataSeeder implements CommandLineRunner {
             MemberRepository memberRepository,
             BookingRepository bookingRepository,
             BookingHistoryRepository bookingHistoryRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            StudioClockService studioClockService
     ) {
         this.userRepository = userRepository;
         this.studioClassRepository = studioClassRepository;
@@ -44,6 +47,7 @@ public class DataSeeder implements CommandLineRunner {
         this.bookingRepository = bookingRepository;
         this.bookingHistoryRepository = bookingHistoryRepository;
         this.passwordEncoder = passwordEncoder;
+        this.studioClockService = studioClockService;
     }
 
     @Override
@@ -138,7 +142,7 @@ public class DataSeeder implements CommandLineRunner {
         studioClassRepository.save(soundBath);
 
         // 3. Seed Members (10 total: active, expired, expiring soon, dismissed alert)
-        LocalDate today = LocalDate.now();
+        LocalDate today = studioClockService.today();
 
         Member memberDavid = memberRepository.save(new Member("David Chen", "david.chen@example.com", today.plusMonths(6)));
         Member memberEmma = memberRepository.save(new Member("Emma Watson", "emma.watson@example.com", today.plusMonths(12)));

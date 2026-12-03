@@ -255,6 +255,20 @@ export function SessionRosterModal({
   const liveBookedCount = bookings.length > 0 || !loading ? bookedRows.length : currentSession.bookedCount;
   const liveWaitlistCount =
     bookings.length > 0 || !loading ? waitlistedRows.length : currentSession.waitlistedCount;
+  const settledCount = bookings.filter(
+    (b) => b.status === 'ATTENDED' || b.status === 'NO_SHOW'
+  ).length;
+
+  const [sYear, sMonth, sDay] = currentSession.sessionDate.split('-').map(Number);
+  const [sHour, sMinute] = currentSession.startTime.split(':').map(Number);
+  const sessionStartDt = new Date(sYear, sMonth - 1, sDay, sHour, sMinute);
+  const bookingCutoffDt = new Date(sessionStartDt.getTime() + 10 * 60 * 1000);
+  const nowDt = new Date();
+  const hasStarted = nowDt >= sessionStartDt;
+  const isPastGraceWindow = nowDt > bookingCutoffDt;
+  const isAttendanceDone = !loading && bookedRows.length === 0 && settledCount > 0;
+  const isBookingClosed = isPastGraceWindow || isAttendanceDone;
+  const occupiedSpots = liveBookedCount + settledCount;
 
   return (
     <>
@@ -298,16 +312,21 @@ export function SessionRosterModal({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 text-xs font-medium tabular-nums">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium tabular-nums">
                 <span
                   className={`px-2.5 py-1 rounded border ${
-                    liveBookedCount >= currentSession.capacity
+                    occupiedSpots >= currentSession.capacity
                       ? 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
                       : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
                   }`}
                 >
-                  {liveBookedCount} / {currentSession.capacity} Booked
+                  {occupiedSpots} / {currentSession.capacity} {settledCount > 0 ? 'Filled' : 'Booked'}
                 </span>
+                {settledCount > 0 && (
+                  <span className="px-2.5 py-1 rounded border bg-teal-50 text-teal-900 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800">
+                    {settledCount} Settled
+                  </span>
+                )}
                 {liveWaitlistCount > 0 && (
                   <span className="px-2.5 py-1 rounded border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
                     {liveWaitlistCount} Waitlisted
@@ -370,58 +389,78 @@ export function SessionRosterModal({
 
           {/* Staff: Book Member Section */}
           {isStaff && (
-            <form
-              onSubmit={handleBookMember}
-              className="p-4 rounded-lg border border-[#E7E5E4] dark:border-[#292524] bg-white dark:bg-[#141210] space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4]">
-                  <UserPlus className="w-4 h-4 text-[#C2593F] dark:text-[#E07A5F]" />
-                  <span>Book member into session</span>
-                </div>
-                <label className="inline-flex items-center gap-1.5 text-xs text-[#57534E] dark:text-[#A8A29E] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={includeExpired}
-                    onChange={(e) => setIncludeExpired(e.target.checked)}
-                    className="rounded border-[#E7E5E4] dark:border-[#292524] text-[#C2593F] focus:ring-[#C2593F]"
-                  />
-                  Show expired members
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                <div className="sm:col-span-9">
-                  <MemberCombobox
-                    members={eligibleMembers}
-                    selectedId={selectedMemberId}
-                    onSelect={setSelectedMemberId}
-                  />
-                </div>
-
-                <div className="sm:col-span-3">
-                  <button
-                    type="submit"
-                    disabled={bookingSubmitting || !selectedMemberId}
-                    className="w-full py-2 px-3 text-sm font-medium text-white bg-[#C2593F] hover:bg-[#A84830] dark:bg-[#C2593F] dark:hover:bg-[#A84830] disabled:opacity-50 rounded-md transition-colors cursor-pointer"
-                  >
-                    {bookingSubmitting
-                      ? 'Booking...'
-                      : liveBookedCount >= currentSession.capacity
-                      ? 'Add to waitlist'
-                      : 'Book spot'}
-                  </button>
+            isBookingClosed ? (
+              <div className="p-3.5 rounded-lg border border-[#E7E5E4] dark:border-[#292524] bg-[#F5F2EB] dark:bg-[#141210] flex items-center justify-between gap-3 text-xs text-[#57534E] dark:text-[#A8A29E]">
+                <div>
+                  <span className="font-semibold text-[#1C1917] dark:text-[#F5F5F4]">
+                    Bookings closed
+                  </span>{' '}
+                  —{' '}
+                  {isAttendanceDone
+                    ? 'attendance settlement is complete for this session.'
+                    : 'the 10-minute grace window after session start has ended.'}
                 </div>
               </div>
+            ) : (
+              <form
+                onSubmit={handleBookMember}
+                className="p-4 rounded-lg border border-[#E7E5E4] dark:border-[#292524] bg-white dark:bg-[#141210] space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1917] dark:text-[#F5F5F4]">
+                    <UserPlus className="w-4 h-4 text-[#C2593F] dark:text-[#E07A5F]" />
+                    <span>Book member into session</span>
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 text-xs text-[#57534E] dark:text-[#A8A29E] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeExpired}
+                      onChange={(e) => setIncludeExpired(e.target.checked)}
+                      className="rounded border-[#E7E5E4] dark:border-[#292524] text-[#C2593F] focus:ring-[#C2593F]"
+                    />
+                    Show expired members
+                  </label>
+                </div>
 
-              <input
-                type="text"
-                value={bookingNote}
-                onChange={(e) => setBookingNote(e.target.value)}
-                placeholder="Optional note for audit trail (e.g., Front desk walk-in)"
-                className="w-full px-3 py-1.5 text-xs bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-md text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#C2593F]/20 focus:border-[#C2593F]"
-              />
-            </form>
+                {hasStarted && (
+                  <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 rounded px-2.5 py-1.5">
+                    Session has started — walk-in bookings remain open for 10 minutes after start time.
+                  </p>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                  <div className="sm:col-span-9">
+                    <MemberCombobox
+                      members={eligibleMembers}
+                      selectedId={selectedMemberId}
+                      onSelect={setSelectedMemberId}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <button
+                      type="submit"
+                      disabled={bookingSubmitting || !selectedMemberId}
+                      className="w-full py-2 px-3 text-sm font-medium text-white bg-[#C2593F] hover:bg-[#A84830] dark:bg-[#C2593F] dark:hover:bg-[#A84830] disabled:opacity-50 rounded-md transition-colors cursor-pointer"
+                    >
+                      {bookingSubmitting
+                        ? 'Booking...'
+                        : occupiedSpots >= currentSession.capacity
+                        ? 'Add to waitlist'
+                        : 'Book spot'}
+                    </button>
+                  </div>
+                </div>
+
+                <input
+                  type="text"
+                  value={bookingNote}
+                  onChange={(e) => setBookingNote(e.target.value)}
+                  placeholder="Optional note for audit trail (e.g., Front desk walk-in)"
+                  className="w-full px-3 py-1.5 text-xs bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded-md text-[#1C1917] dark:text-[#F5F5F4] focus:outline-none focus:ring-2 focus:ring-[#C2593F]/20 focus:border-[#C2593F]"
+                />
+              </form>
+            )
           )}
 
           {/* Roster Lists */}
@@ -640,7 +679,7 @@ export function SessionRosterModal({
                     {settledOrCancelledRows.map((booking) => (
                       <div
                         key={booking.id}
-                        className="px-3.5 py-2.5 flex items-center justify-between gap-3"
+                        className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3"
                       >
                         <div>
                           <div className="flex items-center gap-2">
@@ -653,17 +692,41 @@ export function SessionRosterModal({
                             {booking.member.email}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          title="View booking audit history"
-                          onClick={() =>
-                            setHistoryTarget({ id: booking.id, memberName: booking.member.name })
-                          }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs text-[#57534E] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded cursor-pointer"
-                        >
-                          <History className="w-3.5 h-3.5" />
-                          History
-                        </button>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {booking.status === 'NO_SHOW' && (
+                            <button
+                              type="button"
+                              disabled={actionBusyId === booking.id}
+                              onClick={() => handleAttendance(booking.id, 'ATTENDED')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 border border-teal-200 dark:border-teal-800 rounded cursor-pointer disabled:opacity-50"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Mark Attended
+                            </button>
+                          )}
+                          {booking.status === 'ATTENDED' && (
+                            <button
+                              type="button"
+                              disabled={actionBusyId === booking.id}
+                              onClick={() => handleAttendance(booking.id, 'NO_SHOW')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-800 rounded cursor-pointer disabled:opacity-50"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              No-Show
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            title="View booking audit history"
+                            onClick={() =>
+                              setHistoryTarget({ id: booking.id, memberName: booking.member.name })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs text-[#57534E] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F5F4] bg-white dark:bg-[#1C1917] border border-[#E7E5E4] dark:border-[#292524] rounded cursor-pointer"
+                          >
+                            <History className="w-3.5 h-3.5" />
+                            History
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>

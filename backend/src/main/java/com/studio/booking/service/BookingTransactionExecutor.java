@@ -33,12 +33,15 @@ import java.util.List;
 @Service
 public class BookingTransactionExecutor {
 
+    private static final int BOOKING_GRACE_MINUTES = 10;
+
     private final BookingRepository bookingRepository;
     private final BookingHistoryRepository bookingHistoryRepository;
     private final ClassSessionRepository classSessionRepository;
     private final MemberRepository memberRepository;
     private final UserRepository userRepository;
     private final EntityManager entityManager;
+    private final StudioClockService studioClockService;
 
     public BookingTransactionExecutor(
             BookingRepository bookingRepository,
@@ -46,7 +49,8 @@ public class BookingTransactionExecutor {
             ClassSessionRepository classSessionRepository,
             MemberRepository memberRepository,
             UserRepository userRepository,
-            EntityManager entityManager
+            EntityManager entityManager,
+            StudioClockService studioClockService
     ) {
         this.bookingRepository = bookingRepository;
         this.bookingHistoryRepository = bookingHistoryRepository;
@@ -54,6 +58,7 @@ public class BookingTransactionExecutor {
         this.memberRepository = memberRepository;
         this.userRepository = userRepository;
         this.entityManager = entityManager;
+        this.studioClockService = studioClockService;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -65,11 +70,13 @@ public class BookingTransactionExecutor {
             throw new EntityNotFoundException("Session not found with id: " + request.sessionId());
         }
 
+        LocalDateTime now = studioClockService.now();
         LocalDateTime sessionStart = LocalDateTime.of(session.getSessionDate(), session.getStartTime());
-        if (sessionStart.isBefore(LocalDateTime.now())) {
+        LocalDateTime bookingCutoff = sessionStart.plusMinutes(BOOKING_GRACE_MINUTES);
+        if (now.isAfter(bookingCutoff)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Cannot book a session that has already started or taken place in the past"
+                    "Bookings are closed (booking window ended 10 minutes after session start at " + bookingCutoff + ")"
             );
         }
 
@@ -96,10 +103,22 @@ public class BookingTransactionExecutor {
         }
 
         long bookedCount = bookingRepository.countByClassSessionIdAndStatus(session.getId(), BookingStatus.BOOKED);
+        long attendedCount = bookingRepository.countByClassSessionIdAndStatus(session.getId(), BookingStatus.ATTENDED);
+        long noShowCount = bookingRepository.countByClassSessionIdAndStatus(session.getId(), BookingStatus.NO_SHOW);
+        long settledCount = attendedCount + noShowCount;
+
+        if (bookedCount == 0 && settledCount > 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Bookings are closed because attendance for this session has already been completed"
+            );
+        }
+
+        long occupiedSpots = bookedCount + settledCount;
         BookingStatus newStatus;
         Integer waitlistPosition = null;
 
-        if (bookedCount < session.getCapacity()) {
+        if (occupiedSpots < session.getCapacity()) {
             newStatus = BookingStatus.BOOKED;
         } else {
             newStatus = BookingStatus.WAITLISTED;
@@ -217,16 +236,27 @@ public class BookingTransactionExecutor {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new EntityNotFoundException("Booking not found with id: " + bookingId));
 
-        if (booking.getStatus() != BookingStatus.BOOKED) {
+        if (booking.getStatus() != BookingStatus.BOOKED
+                && booking.getStatus() != BookingStatus.ATTENDED
+                && booking.getStatus() != BookingStatus.NO_SHOW) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Cannot mark attendance for booking with status " + booking.getStatus() + ". Booking must be in BOOKED status."
+                    "Cannot mark attendance for booking with status " + booking.getStatus()
+                            + ". Booking must be in BOOKED, ATTENDED, or NO_SHOW status."
+            );
+        }
+
+        if (booking.getStatus() == request.status()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Booking is already marked as " + request.status()
             );
         }
 
         ClassSession session = booking.getClassSession();
+        LocalDateTime now = studioClockService.now();
         LocalDateTime sessionStart = LocalDateTime.of(session.getSessionDate(), session.getStartTime());
-        if (LocalDateTime.now().isBefore(sessionStart)) {
+        if (now.isBefore(sessionStart)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Cannot mark attendance before the session's scheduled start time (" + sessionStart + ")"

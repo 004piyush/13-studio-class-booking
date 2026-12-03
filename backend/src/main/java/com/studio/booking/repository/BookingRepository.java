@@ -36,6 +36,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
             @Param("statuses") Collection<BookingStatus> statuses
     );
 
+    boolean existsByClassSessionIdAndStatusIn(Long classSessionId, Collection<BookingStatus> statuses);
+
     Optional<Booking> findByClassSessionIdAndMemberIdAndStatusIn(
             Long classSessionId,
             Long memberId,

@@ -30,15 +30,18 @@ public class InstructorService {
     private final UserRepository userRepository;
     private final ClassSessionRepository classSessionRepository;
     private final PasswordEncoder passwordEncoder;
+    private final StudioClockService studioClockService;
 
     public InstructorService(
             UserRepository userRepository,
             ClassSessionRepository classSessionRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            StudioClockService studioClockService
     ) {
         this.userRepository = userRepository;
         this.classSessionRepository = classSessionRepository;
         this.passwordEncoder = passwordEncoder;
+        this.studioClockService = studioClockService;
     }
 
     @Transactional
@@ -76,7 +79,7 @@ public class InstructorService {
     }
 
     public List<InstructorSummaryDto> getInstructorSummaries() {
-        return getInstructorSummaries(LocalDateTime.now());
+        return getInstructorSummaries(studioClockService.now());
     }
 
     public List<InstructorSummaryDto> getInstructorSummaries(LocalDateTime referenceNow) {

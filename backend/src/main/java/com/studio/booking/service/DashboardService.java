@@ -38,21 +38,24 @@ public class DashboardService {
     private final ClassSessionRepository classSessionRepository;
     private final BookingRepository bookingRepository;
     private final StudioClassRepository studioClassRepository;
+    private final StudioClockService studioClockService;
 
     public DashboardService(
             MemberRepository memberRepository,
             ClassSessionRepository classSessionRepository,
             BookingRepository bookingRepository,
-            StudioClassRepository studioClassRepository
+            StudioClassRepository studioClassRepository,
+            StudioClockService studioClockService
     ) {
         this.memberRepository = memberRepository;
         this.classSessionRepository = classSessionRepository;
         this.bookingRepository = bookingRepository;
         this.studioClassRepository = studioClassRepository;
+        this.studioClockService = studioClockService;
     }
 
     public DashboardSummaryResponse getSummary() {
-        return getSummary(LocalDate.now());
+        return getSummary(studioClockService.today());
     }
 
     public DashboardSummaryResponse getSummary(LocalDate referenceDate) {

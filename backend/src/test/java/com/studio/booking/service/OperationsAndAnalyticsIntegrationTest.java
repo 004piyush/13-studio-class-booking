@@ -2,6 +2,7 @@ package com.studio.booking.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studio.booking.dto.booking.AddBookingNoteRequest;
+import com.studio.booking.dto.booking.MarkAttendanceRequest;
 import com.studio.booking.dto.session.UpdateSessionRequest;
 import com.studio.booking.entity.*;
 import com.studio.booking.repository.*;
@@ -16,10 +17,13 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 
@@ -337,5 +341,145 @@ class OperationsAndAnalyticsIntegrationTest {
                 .andExpect(jsonPath("$.byStatus", hasSize(5)))
                 .andExpect(jsonPath("$.byClass", notNullValue()))
                 .andExpect(jsonPath("$.weeklyAttendance", hasSize(8)));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("PATCH /api/bookings/{id}/attendance honors X-Timezone header so local sessions started 2 mins ago can be settled even on a UTC server")
+    void testAttendanceSettlementHonorsClientTimezoneHeader() throws Exception {
+        User staff = userRepository.findByEmail("staff.alice@studio.com").orElseThrow();
+        User instructor = userRepository.findByEmail("sarah.instructor@studio.com").orElseThrow();
+        String token = jwtService.generateToken(staff);
+        StudioClass sc = studioClassRepository.save(new StudioClass(
+                "TZ Cycle " + System.nanoTime(),
+                "Indoor cycling",
+                "Cycling",
+                45,
+                10
+        ));
+
+        LocalDateTime istTwoMinsAgo = LocalDateTime.now(ZoneId.of("Asia/Kolkata")).minusMinutes(2);
+        ClassSession session = classSessionRepository.save(new ClassSession(
+                sc,
+                istTwoMinsAgo.toLocalDate(),
+                istTwoMinsAgo.toLocalTime().withSecond(0).withNano(0),
+                45,
+                10,
+                "Cycling Dome",
+                instructor
+        ));
+        Member member = memberRepository.save(new Member(
+                "TZ Member",
+                "tz.member." + System.nanoTime() + "@test.com",
+                istTwoMinsAgo.toLocalDate().plusMonths(3)
+        ));
+        Booking booking = bookingRepository.save(new Booking(member, session, BookingStatus.BOOKED));
+
+        MarkAttendanceRequest attendReq = new MarkAttendanceRequest(BookingStatus.ATTENDED, "Checked in");
+
+        // In UTC, IST now - 2m is still ~5.5h in the future -> 400 Bad Request
+        mockMvc.perform(patch("/api/bookings/{id}/attendance", booking.getId())
+                        .header("Authorization", "Bearer " + token)
+                        .header("X-Timezone", "UTC")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(attendReq)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("Cannot mark attendance before")));
+
+        // With X-Timezone: Asia/Kolkata, session already started 2 mins ago -> 200 OK
+        mockMvc.perform(patch("/api/bookings/{id}/attendance", booking.getId())
+                        .header("Authorization", "Bearer " + token)
+                        .header("X-Timezone", "Asia/Kolkata")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(attendReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ATTENDED"));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("Bookings remain open for 10m grace window, close after 10m or when attendance is done, and NO_SHOW can transition to ATTENDED")
+    void testBookingGraceWindowClosureAndAttendanceCorrection() throws Exception {
+        User staff = userRepository.findByEmail("staff.alice@studio.com").orElseThrow();
+        User instructor = userRepository.findByEmail("sarah.instructor@studio.com").orElseThrow();
+        String staffJwt = jwtService.generateToken(staff);
+        String instructorJwt = jwtService.generateToken(instructor);
+
+        StudioClass sc = studioClassRepository.save(new StudioClass(
+                "Grace Spin " + System.nanoTime(),
+                "Spin",
+                "Cycling",
+                45,
+                5
+        ));
+
+        ZoneId ist = ZoneId.of("Asia/Kolkata");
+        LocalDateTime fiveMinsAgo = LocalDateTime.now(ist).minusMinutes(5);
+        LocalDateTime elevenMinsAgo = LocalDateTime.now(ist).minusMinutes(11);
+
+        // 1. Session started 5 mins ago (within 10m grace window) with no settled attendance -> booking succeeds
+        ClassSession graceSession = classSessionRepository.save(new ClassSession(
+                sc, fiveMinsAgo.toLocalDate(), fiveMinsAgo.toLocalTime().withSecond(0).withNano(0),
+                45, 5, "Spin Room 1", instructor
+        ));
+        Member m1 = memberRepository.save(new Member(
+                "Grace M1", "grace.m1." + System.nanoTime() + "@test.com", fiveMinsAgo.toLocalDate().plusMonths(2)
+        ));
+        Member m2 = memberRepository.save(new Member(
+                "Grace M2", "grace.m2." + System.nanoTime() + "@test.com", fiveMinsAgo.toLocalDate().plusMonths(2)
+        ));
+
+        MvcResult createdBookingRes = mockMvc.perform(post("/api/bookings")
+                        .header("Authorization", "Bearer " + staffJwt)
+                        .header("X-Timezone", "Asia/Kolkata")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionId\":" + graceSession.getId() + ",\"memberId\":" + m1.getId() + "}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("BOOKED"))
+                .andReturn();
+        Long bookingId = objectMapper.readTree(createdBookingRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // 2. Mark m1 as NO_SHOW, so bookedCount==0 and settledCount==1 (attendance is done) -> new booking is rejected
+        mockMvc.perform(patch("/api/bookings/{id}/attendance", bookingId)
+                        .header("Authorization", "Bearer " + instructorJwt)
+                        .header("X-Timezone", "Asia/Kolkata")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new MarkAttendanceRequest(BookingStatus.NO_SHOW, "Not here yet"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("NO_SHOW"));
+
+        mockMvc.perform(post("/api/bookings")
+                        .header("Authorization", "Bearer " + staffJwt)
+                        .header("X-Timezone", "Asia/Kolkata")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionId\":" + graceSession.getId() + ",\"memberId\":" + m2.getId() + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("attendance for this session has already been completed")));
+
+        // 3. Late arrival: instructor updates NO_SHOW -> ATTENDED and history records NO_SHOW -> ATTENDED
+        mockMvc.perform(patch("/api/bookings/{id}/attendance", bookingId)
+                        .header("Authorization", "Bearer " + instructorJwt)
+                        .header("X-Timezone", "Asia/Kolkata")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new MarkAttendanceRequest(BookingStatus.ATTENDED, "Arrived 8 mins late"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ATTENDED"));
+
+        List<BookingHistory> history = bookingHistoryRepository.findByBookingIdOrderByCreatedAtAsc(bookingId);
+        assertTrue(history.stream().anyMatch(h ->
+                h.getOldStatus() == BookingStatus.NO_SHOW && h.getNewStatus() == BookingStatus.ATTENDED));
+
+        // 4. Session started 11 mins ago (past 10m grace window) -> booking rejected with 400
+        ClassSession expiredGraceSession = classSessionRepository.save(new ClassSession(
+                sc, elevenMinsAgo.toLocalDate(), elevenMinsAgo.toLocalTime().withSecond(0).withNano(0),
+                45, 5, "Spin Room 2", instructor
+        ));
+        mockMvc.perform(post("/api/bookings")
+                        .header("Authorization", "Bearer " + staffJwt)
+                        .header("X-Timezone", "Asia/Kolkata")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionId\":" + expiredGraceSession.getId() + ",\"memberId\":" + m2.getId() + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("10 minutes after session start")));
     }
 }
