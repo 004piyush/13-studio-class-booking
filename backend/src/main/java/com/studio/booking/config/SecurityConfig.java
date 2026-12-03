@@ -60,7 +60,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Public authentication endpoints
                         .requestMatchers("/api/auth/login").permitAll()
+                        // for unauthenticated pings from UptimeRobot
+                        .requestMatchers(HttpMethod.GET, "/health").permitAll()
                         .requestMatchers("/api/auth/me").authenticated()
+
 
                         // Attendance / No-Show settlement endpoints: allowed for both STAFF and INSTRUCTOR
                         // (Specific instructor assignment is checked via @PreAuthorize or SessionSecurityService)
