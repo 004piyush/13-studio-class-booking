@@ -3,7 +3,7 @@
 ## Links
 
 - **GitHub repository:** https://github.com/004piyush/13-studio-class-booking
-- **Live application (Frontend):** https://atelier-studio-booking.vercel.app
+- **Live application (Frontend):** https://atelier-studio-bookings.vercel.app/
 ## Notes for the reviewer
 
 - **Render Free-Tier Cold Start:** The Spring Boot API is hosted on Render's free tier—the first API request after 15 minutes of inactivity may take 30–50 seconds while the server wakes up. Subsequent requests are fast.

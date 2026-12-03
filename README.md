@@ -6,7 +6,7 @@ Full-stack studio operations and class booking management system built with **Sp
 
 ## Live Deployment
 
-- **Frontend (Vercel):** [https://atelier-studio-booking.vercel.app](https://atelier-studio-booking.vercel.app)
+- **Frontend (Vercel):** [https://atelier-studio-bookings.vercel.app/](https://atelier-studio-bookings.vercel.app/)
 
 > **Cold-Start Notice:** Hosted on Render's free tier—the first API request after 15 minutes of inactivity may take 30–50 seconds while the server wakes up.
 
