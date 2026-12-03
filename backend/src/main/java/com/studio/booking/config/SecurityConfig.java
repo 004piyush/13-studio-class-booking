@@ -61,7 +61,7 @@ public class SecurityConfig {
                         // Public authentication endpoints
                         .requestMatchers("/api/auth/login").permitAll()
                         // for unauthenticated pings from UptimeRobot
-                        .requestMatchers(HttpMethod.GET, "/health").permitAll()
+                        .requestMatchers("/health").permitAll()
                         .requestMatchers("/api/auth/me").authenticated()
 
 
